@@ -54,7 +54,7 @@ describe('certificates page: rendering (Req 9.4, 9.5, 9.7)', () => {
         screen.getByRole('button', { name: `Platzhalter {${placeholder}} einfügen` }),
       ).toBeTruthy();
     }
-    expect(document.title).toContain('Urkunden');
+    await waitFor(() => expect(document.title).toContain('Urkunden'));
   });
 
   it('is shown in English', async () => {

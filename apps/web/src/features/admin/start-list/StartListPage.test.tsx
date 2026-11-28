@@ -113,7 +113,7 @@ describe('start list page (Req 4.4, 2.6)', () => {
     expect(screen.getByRole('link', { name: 'Druckansicht öffnen' }).getAttribute('href')).toBe(
       '/admin/events/e1/start-list/print',
     );
-    expect(document.title).toContain('Startliste – Zeitfahren Testhausen');
+    await waitFor(() => expect(document.title).toContain('Startliste – Zeitfahren Testhausen'));
   });
 
   it('offers the three orders of Req 4.4', async () => {
@@ -642,7 +642,7 @@ describe('print view (Req 4.7)', () => {
       ['1', '10:00:00', 'Müller, Anna', 'W 30-39', ''],
       ['2', '10:00:30', 'Ärmel, Bernd', 'M 30-39', 'DNS (nicht gestartet)'],
     ]);
-    expect(document.title).toContain('Startliste: Zeitfahren Testhausen');
+    await waitFor(() => expect(document.title).toContain('Startliste: Zeitfahren Testhausen'));
   });
 
   it('hides the page chrome in print and keeps only the list', async () => {

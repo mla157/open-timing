@@ -47,7 +47,9 @@ describe('states of the page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Zeitnahme' })).toBeTruthy();
     expect(screen.getByText('Zeitnahme wird geladen …')).toBeTruthy();
     expect(await screen.findByText('Zeitfahren Testhausen')).toBeTruthy();
-    expect(document.title).toBe('Zeitnahme – Zeitfahren Testhausen – open-timing');
+    await waitFor(() =>
+      expect(document.title).toBe('Zeitnahme – Zeitfahren Testhausen – open-timing'),
+    );
   });
 
   it('says that the account has no grant for the event (403)', async () => {
@@ -98,7 +100,9 @@ describe('states of the page', () => {
     expect(screen.getByRole('button', { name: 'Record finish' })).toBeTruthy();
     expect(screen.getByText('Station: Ziel')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: 'Outdoor mode' })).toBeTruthy();
-    expect(document.title).toBe('Timekeeping – Zeitfahren Testhausen – open-timing');
+    await waitFor(() =>
+      expect(document.title).toBe('Timekeeping – Zeitfahren Testhausen – open-timing'),
+    );
   });
 });
 

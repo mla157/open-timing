@@ -175,7 +175,9 @@ describe('event settings page', () => {
       within(nav).getByRole('link', { name: 'Einstellungen' }).getAttribute('aria-current'),
     ).toBe('page');
     expect(screen.getByText('Frühjahrszeitfahren')).toBeTruthy();
-    expect(document.title).toBe('Einstellungen – Frühjahrszeitfahren – open-timing');
+    await waitFor(() =>
+      expect(document.title).toBe('Einstellungen – Frühjahrszeitfahren – open-timing'),
+    );
   });
 
   it('warns about registrations without an age group and links to them (Req 1.5)', async () => {

@@ -101,7 +101,7 @@ describe('timekeepers of an administrator (Req 10.8)', () => {
     expect(screen.queryByText('Olivia Organizer')).toBeNull();
     expect(screen.queryByText('Greta Gesperrt')).toBeNull();
     expect(screen.queryByText(/Die Benutzerliste sehen nur Administratoren/)).toBeNull();
-    expect(document.title).toContain('Zeitnehmer – Zeitfahren Testhausen');
+    await waitFor(() => expect(document.title).toContain('Zeitnehmer – Zeitfahren Testhausen'));
   });
 
   it('keeps a deactivated timekeeper in the list while the user still has access', async () => {

@@ -151,7 +151,7 @@ describe('the form (Req 1.1, 12.3)', () => {
         .getAllByRole('option')
         .map((o) => o.textContent),
     ).toEqual(['Bitte wählen', 'männlich', 'weiblich']);
-    expect(document.title).toContain('Anmeldung zur Veranstaltung');
+    await waitFor(() => expect(document.title).toContain('Anmeldung zur Veranstaltung'));
     expect(submitButton().hasAttribute('disabled')).toBe(false);
     // Only the event was asked for: no session, no account.
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/public/events/e1']);

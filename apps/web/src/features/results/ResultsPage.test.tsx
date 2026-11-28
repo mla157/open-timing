@@ -206,8 +206,7 @@ describe('ResultsPage: the published list (Req 7.6, 19.8)', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Ergebnisse: City Time Trial' }),
     ).toBeTruthy();
-    expect(document.title).toBe('Ergebnisse: City Time Trial – open-timing');
-
+    await waitFor(() => expect(document.title).toBe('Ergebnisse: City Time Trial – open-timing'));
     const table = screen.getByRole('table', { name: 'Ergebnisliste City Time Trial' });
     expect(table).toBeTruthy();
     expect(headers()).toEqual(['Platz', 'Name', 'Startnr.', 'Altersklasse', 'Zeit', 'Urkunde']);

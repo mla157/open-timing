@@ -41,7 +41,7 @@ describe('results page: rendering (Req 7.4, 7.5)', () => {
     expect(screen.getByRole('button', { name: 'Ergebnisse veröffentlichen' })).toBeTruthy();
     const link = screen.getByRole('link', { name: /\/events\/e1\/results$/ });
     expect(link.getAttribute('href')).toBe('/events/e1/results');
-    expect(document.title).toContain('Ergebnisse');
+    await waitFor(() => expect(document.title).toContain('Ergebnisse'));
   });
 
   it('offers to withdraw results that are published', async () => {
