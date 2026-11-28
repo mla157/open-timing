@@ -1,0 +1,105 @@
+# @open-timing/web
+
+The React PWA of open-timing: registration form, results page, organizer backend and timekeeping
+view. React 19, TypeScript, Vite, react-router 7. The API serves the built files from
+`apps/web/dist` (`WEB_DIST_DIR`) with an `index.html` fallback for client-side routes.
+
+```
+npm run dev -w @open-timing/web      # http://localhost:5173, forwards /api and /health to
+                                     # http://localhost:3000 (OPEN_TIMING_API_URL changes it)
+npm run build -w @open-timing/web    # type check + production build + service worker
+npm test                             # from the repository root; web tests run in jsdom
+```
+
+## Layout
+
+```
+src/
+  main.tsx            providers and router
+  routes.tsx          the route table (the one shared file a feature edits)
+  features/<name>/    one folder per view: index.ts, XPage.tsx, messages.ts, its own CSS and tests
+  components/         base components (WCAG-minded), one file per component, CSS beside it
+  api/                typed API client, one file per endpoint group
+  auth/               AuthProvider (useAuth), RequireRole, post-login redirect
+  i18n/               translations, language detection, formatting
+  hooks/              usePageTitle, useOnlineStatus
+  pwa/                service worker options and registration, UpdatePrompt
+  styles/             theme.css (tokens), base.css
+  theme/              outdoor mode attribute
+  test/               test helpers: renderWithProviders, createFakeApi, expectNoA11yViolations
+```
+
+## Adding a view
+
+1. Create `src/features/<name>/` with a page component as the default export of `index.ts`.
+2. Add one line to `src/routes.tsx`, for example
+   `{ path: 'events/:eventId/results', lazy: page(() => import('./features/results')) }`.
+   Put the route below `<RequireRole roles={[…]} />` if it needs a login. A view with several
+   pages (the backend) is mounted once as `admin/*` and declares its own `<Routes>` inside.
+3. Call `usePageTitle(...)` once with the text of the page's `<h1>`.
+4. Prefix the CSS classes of the feature with its name (`results-table`), and use only the
+   variables of `styles/theme.css`, so outdoor mode (`<html data-outdoor="true">`) applies.
+
+## Texts (i18n)
+
+Every visible text comes from a translation file (Req 13.3). Nothing lists the files: they are
+found when the app is built.
+
+- Core texts (`common`, `layout`, `errors`, `enums`, `components`, …) are in
+  `src/i18n/locales/<lang>.ts`. `de.ts` is the source of truth and the fallback; the other files
+  must have exactly its keys. **A new language is a new file `locales/<lang>.ts`** with
+  `languageName` and `messages`. It appears in the language switcher by itself. Texts that a
+  feature has not translated are shown in German.
+- A feature adds its texts in `src/features/<name>/messages.ts` (namespace `<name>`, camel case:
+  `not-found` gives `notFound`). It exports `de` and `en` and registers the namespace for the
+  type checker, so `t('<name>.key')` is checked:
+
+  ```ts
+  import type { Translation } from '../../i18n/types';
+  export const de = {
+    title: 'Ergebnisse',
+    count_one: '{count} Platz',
+    count_other: '{count} Plätze',
+  };
+  export const en: Translation<typeof de> = {
+    title: 'Results',
+    count_one: '{count} place',
+    count_other: '{count} places',
+  };
+  declare module '../../i18n/types' {
+    interface FeatureMessages {
+      results: typeof de;
+    }
+  }
+  ```
+
+- In components: `const { t, format } = useI18n()`. `t('x.key', { name })` replaces `{name}`;
+  `t('x.count', { count: 3 })` picks `count_one` / `count_other`. `format.number`, `format.isoDate`
+  (event dates, no time zone), `format.dateTime`, `format.elapsed(ms, resolution)` use the
+  active language. `describeError(t, error)` gives the text for any failed API call; field
+  errors (`error.fieldMessages`) are worded by the form.
+- `src/i18n/messages.test.ts` fails when a language lacks keys or placeholders of German.
+
+## API calls
+
+`const api = useApi()` (a fake one in tests: `createFakeApi({ 'GET /api/x': { body } })`).
+Methods are grouped like the server routes: `api.events`, `api.registrations`, `api.public`, …
+Every failure is an `ApiError` (`status`, `code` = the server's `error`, `message`, `fields`,
+`detail(key)` for extras such as `registrationCount`). Network failures have status 0.
+To add an endpoint, add a method to the group file in `src/api/` that owns the route and the
+shape to `src/api/types.ts`. Downloads have `…Url()` helpers for `<a href download>`.
+
+## Components
+
+`Button`, `LinkButton`, `TextField`, `TextArea`, `Select`, `Checkbox`, `Fieldset`, `Alert`,
+`ErrorSummary`, `Table`, `Dialog`, `ConfirmDialog`, `Loading`, `VisuallyHidden`, `SkipLink`
+(barrel: `src/components`). Controls take `label`, `hint`, `error` and `required` and wire
+`aria-describedby` and `aria-invalid`. A form shows an `ErrorSummary` after a failed submit and
+the `error` at each field. Test each new component with `expectNoA11yViolations`.
+
+## Offline
+
+The production build registers a service worker that precaches the app shell and answers every
+page navigation with `index.html` (`src/pwa/workbox-options.ts`). It never caches `/api` or
+`/health`. A new version waits until the user clicks "Update now". `AuthProvider` keeps the last
+session on the device, so the timekeeping view opens without a network.

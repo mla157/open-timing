@@ -1,0 +1,110 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+.field__label {
+  font-weight: 600;
+}
+
+.field__required {
+  color: var(--color-danger);
+}
+
+.field__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.field__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.field__error .icon {
+  flex: none;
+  margin-top: 0.15em;
+}
+
+.field__control {
+  width: 100%;
+  min-height: var(--target-size);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+textarea.field__control {
+  min-height: calc(var(--target-size) * 2.5);
+  resize: vertical;
+}
+
+.field__control::placeholder {
+  color: var(--color-text-muted);
+}
+
+.field__control[aria-invalid='true'] {
+  border-color: var(--color-danger-border);
+  border-width: calc(var(--border-width) + 1px);
+}
+
+.field__control:disabled {
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+/* Checkbox: the control is followed by its label; the whole row is the touch target. */
+.checkbox {
+  margin-bottom: var(--space-3);
+}
+
+.checkbox__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: var(--target-size);
+}
+
+.checkbox__input {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: calc((var(--target-size) - 1.5rem) / 2) 0 0;
+  accent-color: var(--color-primary);
+}
+
+.checkbox__label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: var(--target-size);
+}
+
+.checkbox .field__hint,
+.checkbox .field__error {
+  margin-inline-start: calc(1.5rem + var(--space-2));
+}
+
+/* Group of related controls (checkboxes, radio buttons). */
+.fieldset {
+  min-width: 0;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.fieldset__legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+}

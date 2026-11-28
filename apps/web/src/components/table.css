@@ -1,0 +1,77 @@
+/* Wide tables scroll inside this box; the page itself never scrolls sideways. */
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table__caption {
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
+  font-weight: 700;
+}
+
+.table__cell {
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+  vertical-align: top;
+}
+
+.table__cell--start {
+  text-align: start;
+}
+
+.table__cell--center {
+  text-align: center;
+}
+
+.table__cell--end {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+thead .table__cell {
+  background: var(--color-surface);
+  font-weight: 700;
+}
+
+tbody th.table__cell {
+  font-weight: 600;
+}
+
+.table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-size);
+  margin: calc(var(--space-2) * -1) calc(var(--space-3) * -1);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.table__sort:hover {
+  text-decoration: underline;
+}
+
+.table__sort-icon {
+  font-size: 0.75em;
+}
+
+.table__empty {
+  padding: var(--space-4) var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+  color: var(--color-text-muted);
+  text-align: center;
+}

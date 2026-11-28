@@ -1,0 +1,82 @@
+/* The print view of the start list (Req 4.7). Paper is always black on white. */
+.start-list-print__meta {
+  color: var(--color-text-muted);
+}
+
+.start-list-print th,
+.start-list-print td {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  @page {
+    margin: 15mm;
+  }
+
+  /* Only the list is printed: header, footer, tabs, buttons and messages are hidden by
+     `.no-print` and by the layout. */
+  body {
+    background: white;
+    color: black;
+    font-size: 11pt;
+  }
+
+  .app-main {
+    padding: 0;
+  }
+
+  .app-main .container,
+  .app-main.container {
+    max-width: none;
+    padding-inline: 0;
+  }
+
+  .alert {
+    display: none !important;
+  }
+
+  .start-list-print h1 {
+    margin-bottom: 2mm;
+    font-size: 18pt;
+  }
+
+  .start-list-print__meta {
+    margin-bottom: 6mm;
+    color: black;
+  }
+
+  /* The table shows in full and over several pages; it does not scroll. */
+  .start-list-print .table-wrap {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .start-list-print .table {
+    border-collapse: collapse;
+  }
+
+  .start-list-print .table__cell {
+    padding: 1.5mm 2mm;
+    border-top: 0.25pt solid black;
+    border-bottom: 0.25pt solid black;
+  }
+
+  .start-list-print thead {
+    display: table-header-group;
+  }
+
+  .start-list-print thead .table__cell {
+    background: transparent;
+    border-bottom: 1pt solid black;
+  }
+
+  .start-list-print tr {
+    break-inside: avoid;
+  }
+
+  .start-list-print a {
+    color: inherit;
+    text-decoration: none;
+  }
+}

@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
+import { useAuth } from '../auth/AuthProvider';
+import { LanguageSwitcher, useI18n } from '../i18n';
+import { UpdatePrompt } from '../pwa/UpdatePrompt';
+import { Alert } from './Alert';
+import { Button } from './Button';
+import { Loading } from './Loading';
+import { SkipLink } from './SkipLink';
+import { VisuallyHidden } from './VisuallyHidden';
+import './app-layout.css';
+
+const MAIN_ID = 'main-content';
+
+/**
+ * The frame of every page: skip link, header with navigation, language switcher and login state,
+ * the `main` landmark, footer. It also
+ * - redirects to `/setup` while no administrator exists (Req 10.10),
+ * - after a client-side navigation moves focus to `main` (unless the new page already focused
+ *   something inside) and announces the page title, which a full page load would do by itself.
+ */
+export function AppLayout() {
+  const { t } = useI18n();
+  const auth = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const mainRef = useRef<HTMLElement>(null);
+  const firstRender = useRef(true);
+  const [announcement, setAnnouncement] = useState('');
+
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    // The new page sets its title and may focus a control in the same tick; look afterwards.
+    const timer = window.setTimeout(() => {
+      const main = mainRef.current;
+      const active = document.activeElement;
+      if (
+        main !== null &&
+        (active === null || active === document.body || !main.contains(active))
+      ) {
+        main.focus({ preventScroll: true });
+      }
+      setAnnouncement(t('layout.navigated', { title: document.title }));
+    }, 100);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [location.pathname, t]);
+
+  if (auth.status === 'ready' && auth.setupRequired && location.pathname !== '/setup') {
+    return <Navigate to="/setup" replace />;
+  }
+
+  const canManage = auth.hasAnyRole(['administrator', 'organizer']);
+
+  return (
+    <div className="app">
+      <SkipLink targetId={MAIN_ID}>{t('layout.skipToContent')}</SkipLink>
+      <header className="app-header">
+        <div className="app-header__inner container">
+          <Link to="/" className="app-header__brand">
+            {t('app.name')}
+          </Link>
+          <nav className="app-header__nav" aria-label={t('layout.mainNavigation')}>
+            <NavLink to="/" end>
+              {t('layout.home')}
+            </NavLink>
+            {canManage ? <NavLink to="/admin">{t('layout.admin')}</NavLink> : null}
+            {auth.user === null && !auth.setupRequired ? (
+              <NavLink to="/login">{t('layout.login')}</NavLink>
+            ) : null}
+          </nav>
+          <div className="app-header__tools">
+            <LanguageSwitcher />
+            {auth.user === null ? null : (
+              <div className="app-header__user">
+                <span className="app-header__user-name">
+                  {t('layout.signedInAs', { name: auth.user.displayName })}
+                </span>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    void auth.logout().then(() => navigate('/'));
+                  }}
+                >
+                  {t('layout.logout')}
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+      <main id={MAIN_ID} ref={mainRef} tabIndex={-1} className="app-main container">
+        {auth.offline ? (
+          <div className="app-main__notice">
+            <Alert variant="warning">{t('layout.offline')}</Alert>
+          </div>
+        ) : null}
+        <UpdatePrompt />
+        {auth.status === 'loading' ? <Loading /> : <Outlet />}
+      </main>
+      <footer className="app-footer">
+        <div className="container">{t('layout.footer')}</div>
+      </footer>
+      <VisuallyHidden role="status">{announcement}</VisuallyHidden>
+    </div>
+  );
+}

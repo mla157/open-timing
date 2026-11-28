@@ -1,0 +1,36 @@
+# Keep the build context small and free of local state and secrets.
+.git
+.github
+.kiro
+.vscode
+.idea
+ref
+
+# Dependencies and build output are produced inside the image.
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/*.tsbuildinfo
+**/.vite
+**/.cache
+
+# Local data and secrets.
+data
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+.env
+.env.*
+
+# Logs and editor files.
+**/*.log
+.DS_Store
+Thumbs.db
+
+# Not needed to build the image.
+Dockerfile
+.dockerignore
+docker-compose*.yml

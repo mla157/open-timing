@@ -1,0 +1,155 @@
+# open-timing
+
+open-timing is a self-hosted web application for sports timekeeping. It is built first for
+individual bike time trials, where participants start at fixed intervals and finish at a line.
+One process serves the API and the web app (a PWA), and the default setup needs no external
+database.
+
+## Features
+
+- **Self-registration.** A public form per event with a configurable privacy notice, explicit
+  consent, duplicate detection, rate limiting per client address, and an optional confirmation
+  email.
+- **Events and age groups.** Organizers create events, define age groups (or start from a
+  template), choose whether age counts on the event date or the event year, and open or close
+  registration.
+- **Registrations and start list.** Searchable registration table, CSV import and export,
+  start numbers and start times at a fixed interval, regeneration that keeps existing
+  assignments, and a print view.
+- **Timekeeping.** A mobile-friendly view for start and finish times. Keyboard and hardware
+  input, start-number checks while typing, transponder codes, several stations per event, and a
+  clock offset measurement against the server. Records are created on the device, queued while
+  offline and uploaded in recording order. Uploads are idempotent. Other timekeepers see new
+  records live (Server-Sent Events). An outdoor display mode improves readability in sunlight.
+- **Results.** Ranking overall and per age group, DNS/DNF/DSQ statuses, configurable time
+  resolution (seconds, tenths, hundredths, milliseconds), publication on a public results page
+  with an optional access password, and CSV and PDF export. See
+  [docs/results-and-truncation.md](docs/results-and-truncation.md) for how times are truncated
+  and ranked.
+- **Certificates.** Certificate (Urkunde) PDFs for single participants or all of them, with an
+  optional background image.
+- **Users and roles.** Administrator, Organizer and Timekeeper, with per-event grants for
+  timekeepers, login lockout after repeated failures, password reset by email, and an audit log
+  of authentication events and administrative changes.
+- **Privacy.** Deleting a registration deletes the personal data. Anonymizing an event replaces
+  names and contact data and keeps the results.
+- **Data exchange.** Registration CSV and Event JSON export and import.
+- **Operations.** Health endpoint at `/health`, OpenAPI document at `/api/openapi.json`,
+  automatic database migration on start, SQLite by default and PostgreSQL optionally.
+- **Languages.** German and English. See [Languages](#languages).
+
+## Quick start with Docker
+
+The repository contains a `Dockerfile`, a `docker-compose.yml` and an `.env.example`. You need
+Docker with Compose 2.20 or newer.
+
+```sh
+git clone <repository-url> open-timing
+cd open-timing
+cp .env.example .env      # then edit .env, at least PUBLIC_URL
+docker compose up -d      # builds the image from this repository on the first run
+```
+
+Open `http://localhost:3000` (the host port is `OPEN_TIMING_PORT` in `.env`, default 3000) and
+continue with [First-run setup](#first-run-administrator-setup).
+
+By default the container stores everything in a SQLite database in the named volume
+`open-timing-data` (mounted at `/data`). Do not delete that volume. See
+[docs/backup-restore.md](docs/backup-restore.md). Every setting is an environment variable,
+described in [docs/configuration.md](docs/configuration.md).
+
+To use PostgreSQL, start the optional `postgres` service with `docker compose --profile postgres up -d`
+and set `DATABASE_URL` in `.env` as described in `.env.example`. To run a published image instead of building
+one, set `OPEN_TIMING_IMAGE` in `.env`, for example `<dockerhub-user>/open-timing:latest`.
+Check that the instance runs:
+
+```sh
+curl http://localhost:3000/health
+# {"status":"ok","api":"ok","database":"ok"}
+```
+
+For real use put a reverse proxy with TLS in front and set `PUBLIC_URL` and `TRUST_PROXY`. See
+[docs/reverse-proxy.md](docs/reverse-proxy.md).
+
+Released versions are also published as multi-architecture images (linux/amd64 and linux/arm64)
+on Docker Hub, tagged with the full version, the major.minor version and `latest`. Each GitHub
+Release also has a `.tar.gz` archive of the built API and web app with a SHA-256 checksum file.
+Check the archive with `sha256sum --check open-timing-<version>.tar.gz.sha256`.
+
+## Quick start with Node.js
+
+You need Node.js 22 or newer and npm. (The SQLite driver requires Node 22.)
+
+```sh
+npm ci
+npm run build
+node apps/api/dist/main.js
+```
+
+The server listens on `http://localhost:3000`. It serves the built web app from
+`apps/web/dist` and stores data in `./data` (a SQLite file `open-timing.db`). Configure it with
+environment variables, for example:
+
+```sh
+# PowerShell
+$env:PORT = "8080"; $env:DATA_DIR = "C:\open-timing-data"; node apps/api/dist/main.js
+
+# sh
+PORT=8080 DATA_DIR=/var/lib/open-timing node apps/api/dist/main.js
+```
+
+If a setting is invalid, the process prints a message naming the setting and exits with code 1.
+
+## First-run administrator setup
+
+A new instance has no users. Open the web app and go to `/setup` (the app opens it when no user
+exists), then enter the email address, display name and password of the first administrator.
+The password needs at least 10 characters. The setup works exactly once: after the first
+administrator exists, the page and the endpoint (`POST /api/setup/admin`) refuse further
+requests. Whoever reaches a new instance first can create that administrator, so complete the
+setup before you expose the instance to others.
+
+Then sign in at `/login`. The administrator creates organizer and timekeeper accounts. An
+organizer creates an event, its age groups and the registration form, and publishes the results.
+Password reset by email needs SMTP settings (`SMTP_HOST`, `SMTP_FROM`, see
+[docs/configuration.md](docs/configuration.md)). Without SMTP the server writes the email text
+to its log instead of sending it.
+
+## Languages
+
+The web app is available in German (`de`) and English (`en`). It picks the first language of the
+browser preference list that it offers and falls back to German. The language switcher in the
+page header overrides this choice. A new language is one new file in
+`apps/web/src/i18n/locales/`, described in [apps/web/README.md](apps/web/README.md).
+
+## Known limitations
+
+This is an early version. Be aware of these points:
+
+- The public certificate endpoint (`POST /api/public/events/{eventId}/certificates/{registrationId}`)
+  has no rate limit.
+- The minimum length of the results access password is 4 characters. Passwords of user accounts
+  need at least 10.
+- The results access cookie lives until the browser session ends. The server has no expiry for
+  it. It becomes invalid when the access password of the event changes or is removed.
+- Behind a reverse proxy without `TRUST_PROXY=true`, all visitors share one IP address, so the
+  lockout of the results access password and the registration rate limit apply to everyone
+  together. See [docs/reverse-proxy.md](docs/reverse-proxy.md).
+- The Docker image and the PostgreSQL support have not been run on the development machine
+  (Docker is not installed there). They are verified in CI only, so treat the first deployment
+  with care and keep backups.
+- Rate limit and lockout counters are kept in memory. They reset when the server restarts.
+- Registration data has two genders (`male`, `female`) and one free-text contact field.
+
+## Documentation
+
+- [docs/configuration.md](docs/configuration.md): environment variables
+- [docs/reverse-proxy.md](docs/reverse-proxy.md): TLS, headers, `TRUST_PROXY`, SSE buffering
+- [docs/backup-restore.md](docs/backup-restore.md): backup and restore
+- [docs/results-and-truncation.md](docs/results-and-truncation.md): how results are computed
+- [CONTRIBUTING.md](CONTRIBUTING.md): development setup, tests, commits, releases
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+
+## License
+
+[MIT](LICENSE)

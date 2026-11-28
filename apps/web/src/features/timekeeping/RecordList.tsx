@@ -1,0 +1,126 @@
+import type { ReactNode } from 'react';
+import { Alert } from '../../components/Alert';
+import { Button } from '../../components/Button';
+import { Loading } from '../../components/Loading';
+import { describeError, useI18n, type Translate } from '../../i18n';
+import { formatTimeOfDay } from './clock';
+import { participantName, type DisplayRecord } from './display-records';
+import type { FeedStatus } from './use-record-feed';
+
+/** The list shows the newest records only; the page would grow without end at a big event. */
+export const MAX_SHOWN_RECORDS = 50;
+
+export function typeLabel(t: Translate, type: DisplayRecord['type']): string {
+  return type === 'start' ? t('timekeeping.record.typeStart') : t('timekeeping.record.typeFinish');
+}
+
+/** Who a record belongs to, as text: "Startnummer 12, Anna Muster" or "Nicht zugeordnet". */
+export function recordOwner(t: Translate, record: DisplayRecord): string {
+  if (record.participant === undefined) {
+    // Linked by the server to a registration that this device's start list does not have yet.
+    return !record.unassigned && record.startNumber !== undefined
+      ? t('timekeeping.records.startNumber', { number: record.startNumber })
+      : t('timekeeping.records.unassigned');
+  }
+  const name = participantName(record.participant);
+  return record.startNumber === undefined
+    ? name
+    : `${t('timekeeping.records.startNumber', { number: record.startNumber })}, ${name}`;
+}
+
+export interface RecordListProps {
+  records: readonly DisplayRecord[];
+  status: FeedStatus;
+  error: unknown;
+  onRetry(): void;
+  onAssign(record: DisplayRecord): void;
+}
+
+function Badge({ children }: { children: ReactNode }) {
+  return <span className="timekeeping-badge">{children}</span>;
+}
+
+/**
+ * The records of the event, newest first, with the records of this device that wait for the
+ * upload (Req 5.9, 6.4). A card per record instead of a table keeps the list inside 360 px
+ * (Req 6.1). Every record that has no registration offers "assign" (Req 5.3, 17.8).
+ */
+export function RecordList({ records, status, error, onRetry, onAssign }: RecordListProps) {
+  const { t, format } = useI18n();
+  const shown = records.slice(0, MAX_SHOWN_RECORDS);
+  let body: ReactNode;
+  if (status === 'loading' && records.length === 0) {
+    body = <Loading />;
+  } else if (status === 'error' && records.length === 0) {
+    body = (
+      <div className="stack">
+        <Alert variant="error" title={t('timekeeping.records.loadFailed')}>
+          {describeError(t, error)}
+        </Alert>
+        <Button variant="secondary" onClick={onRetry}>
+          {t('common.retry')}
+        </Button>
+      </div>
+    );
+  } else if (records.length === 0) {
+    body = <p>{t('timekeeping.records.empty')}</p>;
+  } else {
+    body = (
+      <>
+        {records.length > shown.length ? (
+          <p className="timekeeping-muted">
+            {t('timekeeping.records.shown', { shown: shown.length, total: records.length })}
+          </p>
+        ) : null}
+        <ol className="timekeeping-records">
+          {shown.map((record) => {
+            const time = formatTimeOfDay(format, record.effectiveTimeMs, 3);
+            return (
+              <li key={record.recordIdentifier} className="timekeeping-records__item">
+                <p className="timekeeping-records__head">
+                  <span className="timekeeping-records__time">{time}</span>
+                  <span className="timekeeping-records__type">{typeLabel(t, record.type)}</span>
+                </p>
+                <p className="timekeeping-records__owner">{recordOwner(t, record)}</p>
+                {record.pending ||
+                record.uncorrected ||
+                record.flaggedForReview ||
+                record.transponderCode !== undefined ? (
+                  <p className="timekeeping-records__badges">
+                    {record.pending ? <Badge>{t('timekeeping.records.badgePending')}</Badge> : null}
+                    {record.uncorrected ? (
+                      <Badge>{t('timekeeping.records.badgeUncorrected')}</Badge>
+                    ) : null}
+                    {record.flaggedForReview ? (
+                      <Badge>{t('timekeeping.records.badgeFlagged')}</Badge>
+                    ) : null}
+                    {record.transponderCode !== undefined ? (
+                      <Badge>{t('timekeeping.records.badgeTransponder')}</Badge>
+                    ) : null}
+                  </p>
+                ) : null}
+                {record.unassigned && record.id !== undefined ? (
+                  <Button
+                    variant="secondary"
+                    aria-label={t('timekeeping.records.assignNamed', { time })}
+                    onClick={() => {
+                      onAssign(record);
+                    }}
+                  >
+                    {t('timekeeping.records.assign')}
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      </>
+    );
+  }
+  return (
+    <section className="timekeeping-list" aria-labelledby="timekeeping-list-heading">
+      <h2 id="timekeeping-list-heading">{t('timekeeping.records.heading')}</h2>
+      {body}
+    </section>
+  );
+}

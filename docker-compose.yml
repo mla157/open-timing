@@ -1,0 +1,65 @@
+# open-timing with docker compose.
+#
+#   docker compose up -d                          embedded SQLite, no external database (default)
+#   docker compose --profile postgres up -d       also start PostgreSQL (see below)
+#
+# Settings come from the environment or a `.env` file next to this file (see .env.example).
+# Compose 2.20 or newer is required (depends_on `required`).
+
+services:
+  open-timing:
+    # Default: build the image from this repository. Set OPEN_TIMING_IMAGE to run a published image.
+    image: ${OPEN_TIMING_IMAGE:-open-timing:local}
+    build:
+      context: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - '${OPEN_TIMING_PORT:-3000}:3000'
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SESSION_TIMEOUT_MINUTES: ${SESSION_TIMEOUT_MINUTES:-60}
+      # Empty: embedded SQLite in /data. For PostgreSQL set a postgresql:// URL (see .env.example).
+      DATABASE_URL: ${DATABASE_URL:-}
+      # Email is off while SMTP_HOST is empty.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      # Named volume for /data (the SQLite file). It is writable by the non-root user (uid 1000)
+      # of the image. To use a host directory instead, create it and run: chown 1000:1000 <dir>
+      - open-timing-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+        # Without the "postgres" profile the service does not exist; do not wait for it.
+        required: false
+
+  # Optional PostgreSQL. Started only with `--profile postgres`. To use it, also set in `.env`:
+  #   DATABASE_URL=postgresql://open-timing:<password>@postgres:5432/open-timing
+  # with the same user, password and database as the POSTGRES_* values below.
+  postgres:
+    profiles: ['postgres']
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-open-timing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-open-timing}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  open-timing-data:
+  postgres-data:

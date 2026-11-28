@@ -1,0 +1,217 @@
+/*
+ * The results page. Only tokens of styles/theme.css are used, so outdoor mode applies.
+ *
+ * Layout (Req 7.8, WCAG 1.4.10): from 40rem on the results are a table. Below that, every row
+ * becomes a card, so the page has no horizontal scrolling down to 320 px, and none at 360 px.
+ */
+
+.results__meta {
+  margin-block-end: 0;
+  color: var(--color-text-muted);
+}
+
+.results__filter {
+  max-width: 24rem;
+}
+
+.results__filter .field {
+  margin-bottom: 0;
+}
+
+.results__count {
+  margin-block-end: 0;
+  font-weight: 600;
+}
+
+.results__empty {
+  color: var(--color-text-muted);
+}
+
+/* An empty live region stays in the page (so that it announces) but takes no room. */
+.results .results__feedback:empty {
+  margin: 0;
+}
+
+.results-password {
+  max-width: 28rem;
+}
+
+/* --- the table ---------------------------------------------------------------------------- */
+
+.results-table-wrap {
+  max-width: 100%;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.results-table-wrap[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.results-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.results-table__cell {
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.results-table thead .results-table__cell {
+  background: var(--color-surface);
+  font-weight: 700;
+  vertical-align: bottom;
+}
+
+.results-table tbody th.results-table__cell {
+  font-weight: 600;
+}
+
+.results-table__cell--num {
+  font-variant-numeric: tabular-nums;
+}
+
+.results-table td.results-table__cell--num {
+  white-space: nowrap;
+}
+
+.results-table__cell--rank {
+  font-weight: 700;
+}
+
+.results-table__cell--time {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A time is never broken across lines: "12:34,567" must stay readable. */
+.results-time {
+  white-space: nowrap;
+}
+
+/* The status of a row without a time (DNS, DNF, DSQ, incomplete). Words, not only colour. */
+.results-status {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+/* A button that is working keeps the focus (`aria-disabled`, not `disabled`) and says so. */
+.results .button[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* --- narrow screens: one card per row ------------------------------------------------------ */
+
+@media screen and (max-width: 40rem) {
+  .results-table,
+  .results-table tbody {
+    display: block;
+  }
+
+  /* The column headers stay in the page for assistive technology; the cards label themselves. */
+  .results-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .results-table__row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    column-gap: var(--space-3);
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+  }
+
+  .results-table__cell {
+    display: block;
+    grid-column: 1 / -1;
+    padding: var(--space-1) 0;
+    border: 0;
+  }
+
+  /* Rank and name share the first line of the card. */
+  .results-table__cell--rank {
+    grid-column: 1;
+    font-size: var(--font-size-h2);
+  }
+
+  .results-table__cell--name {
+    grid-column: 2;
+    font-size: 1.125em;
+  }
+
+  .results-table td.results-table__cell--num {
+    white-space: normal;
+  }
+
+  /* Every other value reads "Label ........ value". */
+  .results-table td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    text-align: end;
+  }
+
+  .results-table td[data-label]::before {
+    content: attr(data-label);
+    /* The cell is already tied to its column header; the empty alternative text keeps screen
+       readers from saying the label twice. Browsers without it use the line above. */
+    content: attr(data-label) / '';
+    color: var(--color-text-muted);
+    font-weight: 600;
+    text-align: start;
+  }
+
+  /* A row without a certificate has no empty box. */
+  .results-table__cell:empty {
+    display: none;
+  }
+
+  .results-table .button {
+    width: 100%;
+    margin-top: var(--space-1);
+  }
+}
+
+/* --- print --------------------------------------------------------------------------------- */
+
+@media print {
+  .results {
+    font-size: 10pt;
+  }
+
+  .results .results__feedback {
+    display: none;
+  }
+
+  .results-table-wrap[aria-busy='true'] {
+    opacity: 1;
+  }
+
+  .results-table__cell {
+    padding: 2pt 6pt;
+    border-top-color: var(--color-border-strong);
+  }
+
+  .results-table thead {
+    /* The header repeats on every printed page. */
+    display: table-header-group;
+  }
+
+  .results-table__row {
+    break-inside: avoid;
+  }
+}

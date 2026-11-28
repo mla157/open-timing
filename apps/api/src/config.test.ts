@@ -1,0 +1,97 @@
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { ConfigError, loadConfig } from './config.js';
+
+function settingOf(env: Record<string, string>): string {
+  try {
+    loadConfig(env);
+  } catch (err) {
+    if (err instanceof ConfigError) return err.setting;
+    throw err;
+  }
+  return '(no error)';
+}
+
+describe('loadConfig', () => {
+  it('applies documented defaults for an empty environment (Req 11.2, 11.5)', () => {
+    const config = loadConfig({});
+    expect(config.host).toBe('0.0.0.0');
+    expect(config.port).toBe(3000);
+    expect(config.logLevel).toBe('info');
+    expect(config.sessionTimeoutMs).toBe(60 * 60_000);
+    expect(config.trustProxy).toBe(false);
+    expect(config.smtp).toBeUndefined();
+    expect(config.dataDir).toBe(path.resolve('./data'));
+    expect(config.database).toEqual({
+      kind: 'sqlite',
+      file: path.join(path.resolve('./data'), 'open-timing.db'),
+    });
+  });
+
+  it('places the default database in the configured data directory (Req 11.4)', () => {
+    const config = loadConfig({ DATA_DIR: '/var/lib/ot' });
+    expect(config.database).toEqual({
+      kind: 'sqlite',
+      file: path.join(path.resolve('/var/lib/ot'), 'open-timing.db'),
+    });
+  });
+
+  it('selects PostgreSQL by connection URL', () => {
+    const config = loadConfig({ DATABASE_URL: 'postgres://u:p@db:5432/ot' });
+    expect(config.database).toEqual({ kind: 'postgres', url: 'postgres://u:p@db:5432/ot' });
+  });
+
+  it('reads SMTP settings when SMTP_HOST is set (Req 11.10)', () => {
+    const config = loadConfig({
+      SMTP_HOST: 'mail.example.org',
+      SMTP_FROM: 'timing@example.org',
+      SMTP_USER: 'u',
+      SMTP_PASSWORD: 'p',
+      SMTP_SECURE: 'true',
+      SMTP_PORT: '465',
+    });
+    expect(config.smtp).toEqual({
+      host: 'mail.example.org',
+      port: 465,
+      secure: true,
+      from: 'timing@example.org',
+      user: 'u',
+      password: 'p',
+    });
+  });
+
+  it('treats blank values as unset and trims whitespace', () => {
+    const config = loadConfig({ PORT: '  ', HOST: ' 127.0.0.1 ' });
+    expect(config.port).toBe(3000);
+    expect(config.host).toBe('127.0.0.1');
+  });
+
+  it('strips a trailing slash from PUBLIC_URL', () => {
+    expect(loadConfig({ PUBLIC_URL: 'https://t.example.org/' }).publicUrl).toBe(
+      'https://t.example.org',
+    );
+  });
+
+  it.each([
+    ['PORT', { PORT: 'abc' }],
+    ['PORT', { PORT: '70000' }],
+    ['LOG_LEVEL', { LOG_LEVEL: 'loud' }],
+    ['DATABASE_URL', { DATABASE_URL: 'mysql://x' }],
+    ['DATABASE_URL', { DATABASE_URL: 'sqlite:' }],
+    ['SESSION_TIMEOUT_MINUTES', { SESSION_TIMEOUT_MINUTES: '0' }],
+    ['SESSION_TIMEOUT_MINUTES', { SESSION_TIMEOUT_MINUTES: '-5' }],
+    ['PUBLIC_URL', { PUBLIC_URL: 'not a url' }],
+    ['PUBLIC_URL', { PUBLIC_URL: 'ftp://x.example.org' }],
+    ['TRUST_PROXY', { TRUST_PROXY: 'maybe' }],
+    ['SMTP_FROM', { SMTP_HOST: 'mail.example.org' }],
+    ['SMTP_PASSWORD', { SMTP_HOST: 'h', SMTP_FROM: 'a@b.c', SMTP_USER: 'u' }],
+    ['SMTP_PORT', { SMTP_HOST: 'h', SMTP_FROM: 'a@b.c', SMTP_PORT: '0' }],
+    ['SMTP_SECURE', { SMTP_HOST: 'h', SMTP_FROM: 'a@b.c', SMTP_SECURE: 'x' }],
+  ])('rejects an invalid or missing setting and names %s (Req 11.3)', (setting, env) => {
+    expect(settingOf(env)).toBe(setting);
+  });
+
+  it('puts the setting name in the error message', () => {
+    expect(() => loadConfig({ PORT: 'x' })).toThrow(/PORT/);
+  });
+});

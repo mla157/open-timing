@@ -1,0 +1,287 @@
+/*
+ * Timekeeping view. Only tokens of styles/theme.css, so outdoor mode (`html[data-outdoor='true']`)
+ * applies: the tokens change colours, type size, borders and target size. The rules for outdoor
+ * mode below only scale the clock and the input to the width of the screen (Req 20.3).
+ * Everything wraps instead of scrolling sideways at 360 px (Req 6.1, 20.4).
+ */
+.timekeeping {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.timekeeping > * {
+  margin: 0;
+  min-width: 0;
+}
+.timekeeping h1,
+.timekeeping h2 {
+  margin-bottom: var(--space-2);
+}
+.timekeeping h2 {
+  font-size: var(--font-size-h2);
+}
+.timekeeping-muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+.timekeeping-header__event {
+  margin-bottom: var(--space-3);
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.timekeeping-station-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.timekeeping-station__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* --- clock and countdown ---------------------------------------------------------------- */
+.timekeeping-clock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.timekeeping-clock__block {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.timekeeping-clock__label,
+.timekeeping-clock__detail {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+.timekeeping-clock__value {
+  font-size: clamp(1.75rem, 9vw, 3rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.1;
+}
+html[data-outdoor='true'] .timekeeping-clock__block {
+  flex: 1 1 100%;
+}
+html[data-outdoor='true'] .timekeeping-clock__value {
+  font-size: clamp(2.5rem, 13vw, 6rem);
+}
+
+/* --- synchronization and offline indicators --------------------------------------------- */
+.timekeeping-status > * + * {
+  margin-top: var(--space-2);
+}
+.timekeeping-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timekeeping-chip {
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+.timekeeping-chip--alert {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+  font-weight: 700;
+}
+.timekeeping-status__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* --- record controls ---------------------------------------------------------------------- */
+.timekeeping-record > * + * {
+  margin-top: var(--space-3);
+}
+.timekeeping-type {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.timekeeping-type legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 600;
+}
+.timekeeping-type__options,
+.timekeeping-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.timekeeping-type__option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target-size);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  font-weight: 600;
+  cursor: pointer;
+}
+/* The radio button covers the whole option: it is the touch target and keeps its semantics. */
+.timekeeping-type__option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.timekeeping-type__option:has(input:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+/* The selected option is also marked by a check, not by colour alone. */
+.timekeeping-type__option:has(input:checked) span::before {
+  content: '✓ ';
+}
+.timekeeping-type__option:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+.timekeeping-input .field {
+  margin-bottom: 0;
+}
+.timekeeping-input .field__control {
+  min-height: 4rem;
+  font-size: clamp(1.5rem, 7vw, 2.25rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+html[data-outdoor='true'] .timekeeping-input .field__control {
+  min-height: 5.5rem;
+  font-size: clamp(2.5rem, 14vw, 5rem);
+}
+.timekeeping-check {
+  min-height: 3rem;
+}
+.timekeeping-check > * {
+  margin: 0 0 var(--space-2);
+}
+.timekeeping-check__who {
+  font-weight: 700;
+}
+.timekeeping-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-warning-border);
+  border-inline-start-width: 0.375rem;
+  border-radius: var(--radius);
+  background: var(--color-warning-bg);
+  font-weight: 600;
+}
+.timekeeping-warning .icon {
+  flex: none;
+  margin-top: 0.15em;
+  color: var(--color-warning-border);
+}
+.timekeeping-action {
+  min-height: 5rem;
+  font-size: 1.25rem;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html[data-outdoor='true'] .timekeeping-action {
+  min-height: 7rem;
+  font-size: 1.75rem;
+}
+
+/* --- last record and the list ------------------------------------------------------------- */
+.timekeeping-last__body > * {
+  margin: 0 0 var(--space-2);
+}
+.timekeeping-last__time {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.timekeeping-last__value,
+.timekeeping-records__time {
+  font-variant-numeric: tabular-nums;
+}
+.timekeeping-records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timekeeping-records__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+}
+.timekeeping-records__item > * {
+  margin: 0;
+}
+.timekeeping-records__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+.timekeeping-records__time {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.timekeeping-records__type {
+  font-weight: 600;
+}
+.timekeeping-badge {
+  display: inline-block;
+  margin-inline-end: var(--space-1);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+/* --- settings ---------------------------------------------------------------------------- */
+.timekeeping-settings > * + * {
+  margin-top: var(--space-3);
+}
+.timekeeping-settings__key > * + *,
+.timekeeping-settings__list > * + * {
+  margin-top: var(--space-2);
+}
+.timekeeping-settings__key p {
+  margin-bottom: 0;
+  font-weight: 600;
+}
+.timekeeping-settings__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

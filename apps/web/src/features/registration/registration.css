@@ -1,0 +1,65 @@
+/* Self-registration page. Only tokens of styles/theme.css, so outdoor mode applies. */
+
+.registration-event__name {
+  margin-bottom: var(--space-2);
+}
+
+.registration-event__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.registration-event__facts dt {
+  font-weight: 600;
+}
+
+.registration-event__facts dd {
+  margin: 0;
+}
+
+/* Narrow screens (360 px with larger text): label above value instead of beside it. */
+@media (max-width: 24rem) {
+  .registration-event__facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .registration-event__facts dd {
+    margin-bottom: var(--space-2);
+  }
+}
+
+/* A readable line length for the form on wide screens. */
+.registration-form {
+  max-width: 36rem;
+}
+
+.registration-privacy {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.registration-privacy__title {
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-base);
+}
+
+/* The notice is plain text written by the organizer; keep its line breaks. */
+.registration-privacy__text {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.registration-form__submit {
+  width: 100%;
+}
+
+@media (min-width: 30rem) {
+  .registration-form__submit {
+    width: auto;
+  }
+}

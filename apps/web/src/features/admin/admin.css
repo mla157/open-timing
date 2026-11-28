@@ -1,0 +1,215 @@
+/*
+ * Organizer backend. Only tokens of styles/theme.css, so outdoor mode applies. Nothing here sets
+ * a fixed width: buttons and tabs wrap, forms take the width they have, and wide tables scroll
+ * inside their own box (components/table.css), so a 360 px screen never scrolls sideways.
+ */
+
+.admin-nav,
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.admin-nav a,
+.admin-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-size);
+  padding-inline: var(--space-1);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.admin-nav a[aria-current='page'],
+.admin-tabs a[aria-current='page'] {
+  color: var(--color-link);
+  text-decoration-thickness: 0.2em;
+}
+
+.admin-crumb {
+  margin-bottom: var(--space-1);
+}
+
+.admin-event-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-h2);
+}
+
+.admin-event-name span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-base);
+}
+
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.admin-toolbar h2 {
+  margin: 0;
+}
+
+.admin-toolbar--wrap {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+
+.admin-form {
+  max-width: 40rem;
+}
+
+.admin-form__group {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0 var(--space-3);
+}
+
+.admin-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.admin-inline-form .field {
+  flex: 1 1 14rem;
+}
+
+.admin-inline-form .button {
+  margin-bottom: var(--space-3);
+}
+
+.admin-count {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.admin-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.admin-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.admin-badge {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-badge--ok {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+}
+
+.admin-badge--warning {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+}
+
+.admin-badge--danger {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger-bg);
+}
+
+/* A message that takes focus after an action is not a control: no focus ring around the box. */
+.admin-notice:focus {
+  outline: none;
+}
+
+.admin-download {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.admin-danger {
+  padding: var(--space-3);
+  border: calc(var(--border-width) + 1px) solid var(--color-danger-border);
+  border-radius: var(--radius);
+}
+
+.admin-report-list,
+.admin-report-detail {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.admin-placeholders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-placeholders li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.admin-image-preview img {
+  display: block;
+  max-width: min(100%, 20rem);
+  max-height: 10rem;
+  border: var(--border-width) solid var(--color-border);
+}
+
+.admin-manual-order {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-manual-order li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.admin-manual-order__name {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+@media (max-width: 30rem) {
+  .admin-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

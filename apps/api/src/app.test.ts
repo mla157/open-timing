@@ -1,0 +1,623 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  ADMIN,
+  cookieFrom,
+  createTestApp,
+  login,
+  POSTGRES_URL,
+  setupAdmin,
+  type DbKind,
+  type TestApp,
+} from './test-helpers.js';
+import { GENERIC_LOGIN_ERROR } from './routes/auth.js';
+import { SESSION_COOKIE } from './auth/sessions.js';
+
+function suite(kind: DbKind, skip: boolean): void {
+  describe.skipIf(skip)(`API server (${kind})`, () => {
+    let t: TestApp | undefined;
+    afterEach(async () => {
+      await t?.cleanup();
+      t = undefined;
+    });
+    const create = async (env: Record<string, string> = {}): Promise<TestApp> => {
+      t = await createTestApp(kind, env);
+      return t;
+    };
+
+    // --- 9.1 bootstrap -------------------------------------------------------------------
+    describe('bootstrap', () => {
+      it('reports health with a reachable database (Req 11.6)', async () => {
+        const { app } = await create();
+        const res = await app.inject({ method: 'GET', url: '/health' });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({ status: 'ok', api: 'ok', database: 'ok' });
+      });
+
+      it('reports degraded status when the database is unreachable (Req 11.6)', async () => {
+        const { app } = await create();
+        // Close the database underneath the running app.
+        await (t as TestApp).db.close();
+        const res = await app.inject({ method: 'GET', url: '/health' });
+        expect(res.statusCode).toBe(503);
+        expect(res.json()).toMatchObject({ status: 'degraded', database: 'unreachable' });
+      });
+
+      it('serves an OpenAPI document generated from the route schemas (Req 14.4)', async () => {
+        const { app } = await create();
+        const res = await app.inject({ method: 'GET', url: '/api/openapi.json' });
+        expect(res.statusCode).toBe(200);
+        const doc = res.json<{ openapi: string; paths: Record<string, unknown> }>();
+        expect(doc.openapi).toMatch(/^3\./);
+        expect(Object.keys(doc.paths)).toEqual(
+          expect.arrayContaining(['/health', '/api/auth/login', '/api/users', '/api/setup/admin']),
+        );
+      });
+
+      it('rejects invalid input with a list of invalid fields (Req 1.3, 12.2)', async () => {
+        const { app } = await create();
+        const res = await app.inject({
+          method: 'POST',
+          url: '/api/setup/admin',
+          payload: { email: 'not-an-email', displayName: '', password: 'short', extra: 1 },
+        });
+        expect(res.statusCode).toBe(400);
+        const body = res.json<{ error: string; fields: { field: string }[] }>();
+        expect(body.error).toBe('validation_error');
+        expect(body.fields.map((f) => f.field)).toEqual(
+          expect.arrayContaining(['email', 'displayName', 'password']),
+        );
+      });
+
+      it('answers unknown API paths with a JSON 404', async () => {
+        const { app } = await create();
+        const res = await app.inject({ method: 'GET', url: '/api/nope' });
+        expect(res.statusCode).toBe(404);
+        expect(res.json()).toMatchObject({ error: 'not_found' });
+      });
+
+      it('serves the built PWA with an index.html fallback when present', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-web-'));
+        try {
+          fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>ot</title>');
+          fs.mkdirSync(path.join(dir, 'assets'));
+          fs.writeFileSync(path.join(dir, 'assets', 'app.js'), 'console.log(1)');
+          const { app } = await create({ WEB_DIST_DIR: dir });
+          const root = await app.inject({ method: 'GET', url: '/' });
+          expect(root.statusCode).toBe(200);
+          expect(root.body).toContain('<title>ot</title>');
+          const asset = await app.inject({ method: 'GET', url: '/assets/app.js' });
+          expect(asset.statusCode).toBe(200);
+          const route = await app.inject({ method: 'GET', url: '/events/42/results' });
+          expect(route.statusCode).toBe(200);
+          expect(route.body).toContain('<title>ot</title>');
+          const missing = await app.inject({ method: 'GET', url: '/assets/missing.js' });
+          expect(missing.statusCode).toBe(404);
+          const api = await app.inject({ method: 'GET', url: '/api/nope' });
+          expect(api.statusCode).toBe(404);
+          expect(api.headers['content-type']).toContain('application/json');
+          const traversal = await app.inject({ method: 'GET', url: '/..%2f..%2fpackage.json' });
+          expect(traversal.statusCode).not.toBe(200);
+        } finally {
+          fs.rmSync(dir, { recursive: true, force: true });
+        }
+      });
+    });
+
+    // --- 9.2 auth and users ---------------------------------------------------------------
+    describe('first-run setup (Req 10.10)', () => {
+      it('requires setup until the first administrator exists, then refuses a second', async () => {
+        const { app } = await create();
+        expect((await app.inject({ method: 'GET', url: '/api/setup/status' })).json()).toEqual({
+          setupRequired: true,
+        });
+        await setupAdmin(t as TestApp);
+        expect((await app.inject({ method: 'GET', url: '/api/setup/status' })).json()).toEqual({
+          setupRequired: false,
+        });
+        const again = await app.inject({ method: 'POST', url: '/api/setup/admin', payload: ADMIN });
+        expect(again.statusCode).toBe(409);
+      });
+
+      it('logs the new administrator in', async () => {
+        const { app } = await create();
+        const cookie = await setupAdmin(t as TestApp);
+        const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } });
+        expect(me.statusCode).toBe(200);
+        expect(me.json<{ user: { roles: string[] } }>().user.roles).toEqual(['administrator']);
+      });
+    });
+
+    describe('authentication', () => {
+      it('requires authentication for backend functions (Req 10.2)', async () => {
+        const { app } = await create();
+        for (const url of ['/api/users', '/api/auth/me', '/api/audit-log']) {
+          expect((await app.inject({ method: 'GET', url })).statusCode).toBe(401);
+        }
+      });
+
+      it('never exposes or stores the password in plaintext (Req 10.6)', async () => {
+        const tt = await create();
+        const cookie = await setupAdmin(tt);
+        const list = await tt.app.inject({ method: 'GET', url: '/api/users', headers: { cookie } });
+        expect(list.body).not.toContain(ADMIN.password);
+        expect(list.body).not.toContain('argon2');
+        expect(list.body).not.toContain('passwordHash');
+        const audit = await tt.app.inject({
+          method: 'GET',
+          url: '/api/audit-log',
+          headers: { cookie },
+        });
+        expect(audit.body).not.toContain(ADMIN.password);
+      });
+
+      it('returns the same generic error for unknown account and wrong password (Req 10.4)', async () => {
+        const tt = await create();
+        await setupAdmin(tt);
+        const wrong = await login(tt, ADMIN.email, 'definitely wrong password');
+        const unknown = await login(tt, 'nobody@example.org', 'definitely wrong password');
+        expect(wrong.statusCode).toBe(401);
+        expect(unknown.statusCode).toBe(401);
+        expect(wrong.json()).toEqual(unknown.json());
+        expect(wrong.json<{ message: string }>().message).toBe(GENERIC_LOGIN_ERROR);
+        expect(GENERIC_LOGIN_ERROR).not.toMatch(/exist|unknown|not found|no account/i);
+      });
+
+      it('creates an HTTP-only session cookie on login and ends it on logout (Req 10.3)', async () => {
+        const tt = await create();
+        await setupAdmin(tt);
+        const res = await login(tt, ADMIN.email.toUpperCase(), ADMIN.password);
+        expect(res.statusCode).toBe(200);
+        const raw = String(res.headers['set-cookie']);
+        expect(raw).toMatch(/HttpOnly/i);
+        expect(raw).toMatch(/SameSite=Strict/i);
+        const cookie = cookieFrom(res.headers['set-cookie']);
+        const out = await tt.app.inject({
+          method: 'POST',
+          url: '/api/auth/logout',
+          headers: { cookie },
+        });
+        expect(out.statusCode).toBe(204);
+        const me = await tt.app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } });
+        expect(me.statusCode).toBe(401);
+      });
+
+      it('accepts the session token as a bearer token', async () => {
+        const tt = await create();
+        const cookie = await setupAdmin(tt);
+        const token = cookie.slice(SESSION_COOKIE.length + 1);
+        const me = await tt.app.inject({
+          method: 'GET',
+          url: '/api/auth/me',
+          headers: { authorization: `Bearer ${token}` },
+        });
+        expect(me.statusCode).toBe(200);
+      });
+
+      it('expires a session after the inactivity period and extends it by activity (Req 10.3)', async () => {
+        const tt = await create({ SESSION_TIMEOUT_MINUTES: '30' });
+        const cookie = await setupAdmin(tt);
+        const call = () =>
+          tt.app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } });
+        tt.clock.advance(20 * 60_000);
+        expect((await call()).statusCode).toBe(200);
+        tt.clock.advance(20 * 60_000); // 40 min since login, 20 since last activity
+        expect((await call()).statusCode).toBe(200);
+        tt.clock.advance(31 * 60_000);
+        expect((await call()).statusCode).toBe(401);
+        tt.clock.advance(1000);
+        expect((await call()).statusCode).toBe(401);
+      });
+
+      it('locks login for 10 minutes after more than 5 failures (Req 10.5)', async () => {
+        const tt = await create();
+        await setupAdmin(tt);
+        for (let i = 0; i < 5; i++) {
+          expect((await login(tt, ADMIN.email, 'wrong password!!')).statusCode).toBe(401);
+        }
+        // The sixth failure triggers the lock.
+        expect((await login(tt, ADMIN.email, 'wrong password!!')).statusCode).toBe(401);
+        const blocked = await login(tt, ADMIN.email, ADMIN.password);
+        expect(blocked.statusCode).toBe(429);
+        expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+        tt.clock.advance(9 * 60_000);
+        expect((await login(tt, ADMIN.email, ADMIN.password)).statusCode).toBe(429);
+        tt.clock.advance(61_000);
+        expect((await login(tt, ADMIN.email, ADMIN.password)).statusCode).toBe(200);
+      });
+
+      it('counts parallel wrong guesses, so a burst cannot bypass the lockout (Req 10.5)', async () => {
+        const tt = await create();
+        await setupAdmin(tt);
+        const burst = await Promise.all(
+          Array.from({ length: 12 }, () => login(tt, ADMIN.email, 'wrong password!!')),
+        );
+        const codes = burst.map((r) => r.statusCode);
+        // Exactly six guesses are evaluated (the sixth triggers the lock); the rest are refused.
+        expect(codes.filter((c) => c === 401)).toHaveLength(6);
+        expect(codes.filter((c) => c === 429)).toHaveLength(6);
+        // The correct password is refused while locked.
+        expect((await login(tt, ADMIN.email, ADMIN.password)).statusCode).toBe(429);
+      });
+
+      it('locks unknown accounts the same way, hiding which accounts exist (Req 10.4, 10.5)', async () => {
+        const tt = await create();
+        await setupAdmin(tt);
+        for (let i = 0; i < 6; i++) await login(tt, 'ghost@example.org', 'wrong password!!');
+        expect((await login(tt, 'ghost@example.org', 'wrong password!!')).statusCode).toBe(429);
+      });
+    });
+
+    describe('user management and authorization', () => {
+      async function createUser(
+        tt: TestApp,
+        cookie: string,
+        email: string,
+        roles: string[],
+        password = 'a long enough password',
+      ) {
+        const res = await tt.app.inject({
+          method: 'POST',
+          url: '/api/users',
+          headers: { cookie },
+          payload: { email, displayName: email.split('@')[0], roles, password },
+        });
+        expect(res.statusCode).toBe(201);
+        return res.json<{ user: { id: string } }>().user;
+      }
+
+      it('lets an administrator create, list and update users (Req 10.1)', async () => {
+        const tt = await create();
+        const cookie = await setupAdmin(tt);
+        const user = await createUser(tt, cookie, 'org@example.org', ['organizer', 'timekeeper']);
+        const dup = await tt.app.inject({
+          method: 'POST',
+          url: '/api/users',
+          headers: { cookie },
+          payload: { email: 'ORG@example.org', displayName: 'x', roles: ['organizer'] },
+        });
+        expect(dup.statusCode).toBe(409);
+        const patched = await tt.app.inject({
+          method: 'PATCH',
+          url: `/api/users/${user.id}`,
+          headers: { cookie },
+          payload: { displayName: 'Organizer', roles: ['organizer'] },
+        });
+        expect(patched.statusCode).toBe(200);
+        expect(patched.json<{ user: { roles: string[] } }>().user.roles).toEqual(['organizer']);
+        const list = await tt.app.inject({ method: 'GET', url: '/api/users', headers: { cookie } });
+        expect(list.json<{ users: unknown[] }>().users).toHaveLength(2);
+        const invalidRole = await tt.app.inject({
+          method: 'POST',
+          url: '/api/users',
+          headers: { cookie },
+          payload: { email: 'z@example.org', displayName: 'z', roles: ['root'] },
+        });
+        expect(invalidRole.statusCode).toBe(400);
+      });
+
+      it('rejects actions the role does not permit with 403 (Req 10.11)', async () => {
+        const tt = await create();
+        const admin = await setupAdmin(tt);
+        await createUser(tt, admin, 'org@example.org', ['organizer']);
+        await createUser(tt, admin, 'tk@example.org', ['timekeeper']);
+        for (const email of ['org@example.org', 'tk@example.org']) {
+          const cookie = cookieFrom(
+            (await login(tt, email, 'a long enough password')).headers['set-cookie'],
+          );
+          for (const [method, url] of [
+            ['GET', '/api/users'],
+            ['GET', '/api/audit-log'],
+          ] as const) {
+            expect((await tt.app.inject({ method, url, headers: { cookie } })).statusCode).toBe(
+              403,
+            );
+          }
+        }
+      });
+
+      it('deactivation ends all sessions and rejects further logins (Req 10.7)', async () => {
+        const tt = await create();
+        const admin = await setupAdmin(tt);
+        const user = await createUser(tt, admin, 'org@example.org', ['organizer']);
+        const first = cookieFrom(
+          (await login(tt, 'org@example.org', 'a long enough password')).headers['set-cookie'],
+        );
+        const second = cookieFrom(
+          (await login(tt, 'org@example.org', 'a long enough password')).headers['set-cookie'],
+        );
+        const res = await tt.app.inject({
+          method: 'PATCH',
+          url: `/api/users/${user.id}`,
+          headers: { cookie: admin },
+          payload: { active: false },
+        });
+        expect(res.statusCode).toBe(200);
+        for (const cookie of [first, second]) {
+          expect(
+            (await tt.app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } }))
+              .statusCode,
+          ).toBe(401);
+        }
+        const again = await login(tt, 'org@example.org', 'a long enough password');
+        expect(again.statusCode).toBe(401);
+        expect(again.json<{ message: string }>().message).toBe(GENERIC_LOGIN_ERROR);
+      });
+
+      it('does not allow removing the last active administrator', async () => {
+        const tt = await create();
+        const admin = await setupAdmin(tt);
+        const me = await tt.app.inject({
+          method: 'GET',
+          url: '/api/auth/me',
+          headers: { cookie: admin },
+        });
+        const id = me.json<{ user: { id: string } }>().user.id;
+        for (const payload of [{ active: false }, { roles: ['organizer'] }]) {
+          const res = await tt.app.inject({
+            method: 'PATCH',
+            url: `/api/users/${id}`,
+            headers: { cookie: admin },
+            payload,
+          });
+          expect(res.statusCode).toBe(409);
+        }
+      });
+
+      it('lets organizers grant a timekeeper access to an event only (Req 10.8)', async () => {
+        const tt = await create();
+        const admin = await setupAdmin(tt);
+        const orgUser = await createUser(tt, admin, 'org@example.org', ['organizer']);
+        const tkUser = await createUser(tt, admin, 'tk@example.org', ['timekeeper']);
+        await seedEvent(tt, orgUser.id, 'ev1');
+        await seedEvent(tt, orgUser.id, 'ev2');
+        const org = cookieFrom(
+          (await login(tt, 'org@example.org', 'a long enough password')).headers['set-cookie'],
+        );
+        const tk = cookieFrom(
+          (await login(tt, 'tk@example.org', 'a long enough password')).headers['set-cookie'],
+        );
+
+        // The timekeeper cannot manage grants.
+        const denied = await tt.app.inject({
+          method: 'PUT',
+          url: `/api/events/ev1/grants/${tkUser.id}`,
+          headers: { cookie: tk },
+        });
+        expect(denied.statusCode).toBe(403);
+        // Granting a non-timekeeper is rejected; unknown event is 404.
+        expect(
+          (
+            await tt.app.inject({
+              method: 'PUT',
+              url: `/api/events/ev1/grants/${orgUser.id}`,
+              headers: { cookie: org },
+            })
+          ).statusCode,
+        ).toBe(400);
+        expect(
+          (
+            await tt.app.inject({
+              method: 'PUT',
+              url: `/api/events/nope/grants/${tkUser.id}`,
+              headers: { cookie: org },
+            })
+          ).statusCode,
+        ).toBe(404);
+        const granted = await tt.app.inject({
+          method: 'PUT',
+          url: `/api/events/ev1/grants/${tkUser.id}`,
+          headers: { cookie: org },
+        });
+        expect(granted.statusCode).toBe(204);
+        expect(
+          (
+            await tt.app.inject({
+              method: 'PUT',
+              url: `/api/events/ev1/grants/${tkUser.id}`,
+              headers: { cookie: org },
+            })
+          ).statusCode,
+        ).toBe(204);
+        const me = await tt.app.inject({
+          method: 'GET',
+          url: '/api/auth/me',
+          headers: { cookie: tk },
+        });
+        expect(me.json<{ eventGrants: string[] }>().eventGrants).toEqual(['ev1']);
+        const list = await tt.app.inject({
+          method: 'GET',
+          url: '/api/events/ev1/grants',
+          headers: { cookie: org },
+        });
+        expect(list.json<{ grants: unknown[] }>().grants).toHaveLength(1);
+        const revoked = await tt.app.inject({
+          method: 'DELETE',
+          url: `/api/events/ev1/grants/${tkUser.id}`,
+          headers: { cookie: org },
+        });
+        expect(revoked.statusCode).toBe(204);
+      });
+    });
+
+    describe('password reset (Req 10.9)', () => {
+      it('answers identically for known and unknown accounts', async () => {
+        const tt = await create();
+        await setupAdmin(tt);
+        const known = await tt.app.inject({
+          method: 'POST',
+          url: '/api/auth/password-reset/request',
+          payload: { email: ADMIN.email },
+        });
+        const unknown = await tt.app.inject({
+          method: 'POST',
+          url: '/api/auth/password-reset/request',
+          payload: { email: 'ghost@example.org' },
+        });
+        expect(known.statusCode).toBe(202);
+        expect(unknown.statusCode).toBe(202);
+        expect(known.json()).toEqual(unknown.json());
+        expect(tt.mailer.sent).toHaveLength(1);
+        expect(tt.mailer.sent[0]?.to).toBe(ADMIN.email);
+      });
+
+      it('sets a new password with a single-use link and ends old sessions', async () => {
+        const tt = await create();
+        const oldSession = await setupAdmin(tt);
+        await tt.app.inject({
+          method: 'POST',
+          url: '/api/auth/password-reset/request',
+          payload: { email: ADMIN.email },
+        });
+        const token = tt.mailer.lastToken();
+        const confirm = (password: string) =>
+          tt.app.inject({
+            method: 'POST',
+            url: '/api/auth/password-reset/confirm',
+            payload: { token, password },
+          });
+        expect((await confirm('brand new password')).statusCode).toBe(204);
+        expect((await confirm('another new password')).statusCode).toBe(400);
+        expect((await login(tt, ADMIN.email, ADMIN.password)).statusCode).toBe(401);
+        expect((await login(tt, ADMIN.email, 'brand new password')).statusCode).toBe(200);
+        const me = await tt.app.inject({
+          method: 'GET',
+          url: '/api/auth/me',
+          headers: { cookie: oldSession },
+        });
+        expect(me.statusCode).toBe(401);
+      });
+
+      it('expires the link after 60 minutes', async () => {
+        const tt = await create();
+        await setupAdmin(tt);
+        await tt.app.inject({
+          method: 'POST',
+          url: '/api/auth/password-reset/request',
+          payload: { email: ADMIN.email },
+        });
+        const token = tt.mailer.lastToken();
+        tt.clock.advance(60 * 60_000 + 1);
+        const res = await tt.app.inject({
+          method: 'POST',
+          url: '/api/auth/password-reset/confirm',
+          payload: { token, password: 'brand new password' },
+        });
+        expect(res.statusCode).toBe(400);
+      });
+
+      it('a newer link invalidates the older one, and a bogus token is rejected', async () => {
+        const tt = await create();
+        await setupAdmin(tt);
+        const request = () =>
+          tt.app.inject({
+            method: 'POST',
+            url: '/api/auth/password-reset/request',
+            payload: { email: ADMIN.email },
+          });
+        await request();
+        const first = tt.mailer.lastToken();
+        await request();
+        const second = tt.mailer.lastToken();
+        const confirm = (token: string) =>
+          tt.app.inject({
+            method: 'POST',
+            url: '/api/auth/password-reset/confirm',
+            payload: { token, password: 'brand new password' },
+          });
+        expect((await confirm(first)).statusCode).toBe(400);
+        expect((await confirm('bogus')).statusCode).toBe(400);
+        expect((await confirm(second)).statusCode).toBe(204);
+      });
+
+      it('stores only a hash of the token', async () => {
+        const tt = await create();
+        await setupAdmin(tt);
+        await tt.app.inject({
+          method: 'POST',
+          url: '/api/auth/password-reset/request',
+          payload: { email: ADMIN.email },
+        });
+        const token = tt.mailer.lastToken();
+        const rows = await tt.db.all<{ id: string }>('SELECT id FROM password_reset_tokens');
+        expect(rows.map((r) => r.id)).not.toContain(token);
+      });
+
+      it('invites a user without a password by email', async () => {
+        const tt = await create();
+        const admin = await setupAdmin(tt);
+        const res = await tt.app.inject({
+          method: 'POST',
+          url: '/api/users',
+          headers: { cookie: admin },
+          payload: { email: 'new@example.org', displayName: 'New', roles: ['timekeeper'] },
+        });
+        expect(res.statusCode).toBe(201);
+        const token = tt.mailer.lastToken();
+        const set = await tt.app.inject({
+          method: 'POST',
+          url: '/api/auth/password-reset/confirm',
+          payload: { token, password: 'my first password' },
+        });
+        expect(set.statusCode).toBe(204);
+        expect((await login(tt, 'new@example.org', 'my first password')).statusCode).toBe(200);
+      });
+
+      it('still answers 202 when email delivery fails', async () => {
+        const tt = await create();
+        await setupAdmin(tt);
+        tt.mailer.failWith = new Error('smtp down');
+        const res = await tt.app.inject({
+          method: 'POST',
+          url: '/api/auth/password-reset/request',
+          payload: { email: ADMIN.email },
+        });
+        expect(res.statusCode).toBe(202);
+      });
+    });
+
+    describe('audit log (Req 12.7)', () => {
+      it('records authentication and administration events without secrets', async () => {
+        const tt = await create();
+        const admin = await setupAdmin(tt);
+        await login(tt, ADMIN.email, 'wrong password!!');
+        await login(tt, ADMIN.email, ADMIN.password);
+        await tt.app.inject({
+          method: 'POST',
+          url: '/api/users',
+          headers: { cookie: admin },
+          payload: {
+            email: 'o@example.org',
+            displayName: 'O',
+            roles: ['organizer'],
+            password: 'a long enough password',
+          },
+        });
+        const res = await tt.app.inject({
+          method: 'GET',
+          url: '/api/audit-log',
+          headers: { cookie: admin },
+        });
+        const entries = res.json<{ entries: { action: string }[] }>().entries;
+        expect(entries.map((e) => e.action)).toEqual(
+          expect.arrayContaining(['setup.admin', 'login.failure', 'login.success', 'user.create']),
+        );
+        expect(res.body).not.toContain('a long enough password');
+        expect(res.body).not.toContain(ADMIN.password);
+      });
+    });
+  });
+}
+
+async function seedEvent(t: TestApp, ownerId: string, id: string): Promise<void> {
+  await t.db.run(
+    `INSERT INTO events (id, owner_id, name, date, location, registration_deadline, registration_open, type, age_basis, time_resolution, sync_threshold_ms, certificates_enabled, results_published, email_confirmation_enabled, privacy_notice)
+     VALUES (?, ?, 'E', '2026-06-01', 'L', 0, 1, 'individual_time_trial', 'event_date', 'milliseconds', 100, 1, 0, 0, '')`,
+    [id, ownerId],
+  );
+}
+
+suite('sqlite', false);
+suite('postgres', POSTGRES_URL === undefined);

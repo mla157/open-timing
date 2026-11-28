@@ -1,0 +1,96 @@
+/*
+ * Design tokens. Components and features use only these variables, never fixed colours or sizes.
+ *
+ * Outdoor mode (Req 20): the timekeeping view sets `data-outdoor="true"` on <html> (see
+ * src/theme/display-mode.ts). The block at the end of this file then replaces the tokens with
+ * black on white (contrast above 7:1), larger type, thicker borders and larger targets, so every
+ * component follows without its own rules. Colour pairs are checked in theme.test.ts.
+ */
+:root {
+  color-scheme: light;
+
+  --color-bg: #ffffff;
+  --color-surface: #f3f5f8;
+  --color-text: #14181f;
+  --color-text-muted: #4b5563;
+  /* Separators and card outlines (decorative). */
+  --color-border: #d0d5dd;
+  /* Outlines of controls: at least 3:1 against the background (WCAG 1.4.11). */
+  --color-border-strong: #6b7280;
+  --color-focus: #0b57d0;
+
+  --color-primary: #0b57d0;
+  --color-primary-hover: #0842a0;
+  --color-on-primary: #ffffff;
+  --color-danger: #b3261e;
+  --color-danger-hover: #8c1d18;
+  --color-on-danger: #ffffff;
+  --color-link: #0b57d0;
+
+  --color-info-bg: #e8f0fe;
+  --color-info-border: #0b57d0;
+  --color-success-bg: #e6f4ea;
+  --color-success-border: #146c2e;
+  --color-warning-bg: #fff4d6;
+  --color-warning-border: #8a5a00;
+  --color-danger-bg: #fdecea;
+  --color-danger-border: #b3261e;
+  --color-overlay: rgb(20 24 31 / 60%);
+
+  --font-family:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --font-family-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+  --font-size-base: 1rem;
+  --font-size-small: 0.875rem;
+  --font-size-h1: 1.75rem;
+  --font-size-h2: 1.375rem;
+  --line-height: 1.5;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --radius: 0.5rem;
+  --border-width: 1px;
+  --focus-width: 3px;
+  /* Minimum size of touch targets: 44 CSS pixels at the default font size (Req 6.2). */
+  --target-size: 2.75rem;
+  --content-width: 70rem;
+}
+
+html[data-outdoor='true'] {
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-text: #000000;
+  --color-text-muted: #1f2933;
+  --color-border: #000000;
+  --color-border-strong: #000000;
+  --color-focus: #000000;
+
+  --color-primary: #000000;
+  --color-primary-hover: #262626;
+  --color-on-primary: #ffffff;
+  --color-danger: #8a0000;
+  --color-danger-hover: #5c0000;
+  --color-on-danger: #ffffff;
+  --color-link: #000000;
+
+  --color-info-bg: #ffffff;
+  --color-info-border: #000000;
+  --color-success-bg: #ffffff;
+  --color-success-border: #000000;
+  --color-warning-bg: #ffffff;
+  --color-warning-border: #000000;
+  --color-danger-bg: #ffffff;
+  --color-danger-border: #8a0000;
+  --color-overlay: rgb(0 0 0 / 75%);
+
+  --font-size-base: 1.25rem;
+  --font-size-small: 1.125rem;
+  --font-size-h1: 2.25rem;
+  --font-size-h2: 1.75rem;
+  --border-width: 3px;
+  --focus-width: 5px;
+  --target-size: 3.5rem;
+}
