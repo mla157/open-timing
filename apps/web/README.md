@@ -97,6 +97,43 @@ shape to `src/api/types.ts`. Downloads have `…Url()` helpers for `<a href down
 `aria-describedby` and `aria-invalid`. A form shows an `ErrorSummary` after a failed submit and
 the `error` at each field. Test each new component with `expectNoA11yViolations`.
 
+## Accessibility and responsive tests
+
+`src/a11y/` holds the suite for Req 6.1, 13.4, 17.8, 20.2 and 20.4. It runs in jsdom with the
+rest of the tests, so it checks what jsdom can: the DOM with axe (`views.test.tsx`: the key views
+in German and English, normal display and outdoor mode), keyboard use of the timekeeping view
+(`keyboard.test.tsx`), the layout rules in the style sheets (`responsive.test.ts`, rules R1 to R7
+in its header comment), and WCAG contrast ratios computed from the tokens of `styles/theme.css`
+(`contrast.test.ts`, next to `styles/theme.test.ts`). A new style sheet is checked
+automatically; a new raw `<table>` or a flex row without `flex-wrap` fails until it is justified
+in `responsive.test.ts`.
+
+## Browser checks
+
+jsdom has no layout engine, no style cascade and no real focus handling, so these are not
+verified by the tests above. Check them by hand before a release, or add a Playwright check
+later (none exists yet). Use a 360 px wide viewport, with and without outdoor mode
+(`html[data-outdoor="true"]`), in German and English.
+
+- **No horizontal scroll at 360 px** (Req 6.1, 20.4): `document.documentElement.scrollWidth`
+  equals `clientWidth` on the timekeeping view with records, warnings and a long station name,
+  on the results page, the registration form and the backend lists. Include outdoor mode with
+  the largest clock text (`12:34:56.789`) and a seven digit start number, which are the widest
+  content of the app.
+- **Rendered target size** (Req 6.2): `getBoundingClientRect()` of the start and finish buttons
+  and of both options of the type switch is at least 44 by 44 px, also at a browser text size
+  of 200 %.
+- **Contrast in sunlight** (Req 20.2): the ratios are computed from the tokens, but how a screen
+  looks in direct sun depends on the device and its brightness. Check outdoor mode outdoors on a
+  phone, and with axe `color-contrast` in a real browser, which jsdom cannot run.
+- **Focus ring**: the ring is visible on every control, also on the radio button of the type
+  switch (the ring is drawn on its option), the sort buttons of tables and inside dialogs.
+- **Tab order and screen readers**: Tab order follows the visual order at 360 px (the cards of
+  the results page, wrapped rows of the timekeeping view); VoiceOver, TalkBack and NVDA announce
+  the live regions (last recorded time, check of the start number, new records).
+- **Real keyboards and hardware**: the recording key (F5 is the reload key of browsers) and
+  RFID or push-button devices that type keys.
+
 ## Offline
 
 The production build registers a service worker that precaches the app shell and answers every

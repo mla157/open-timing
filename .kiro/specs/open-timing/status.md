@@ -1,10 +1,11 @@
 # open-timing: execution status
 
-Updated after the second session. Nothing is running.
+All tasks 1 to 18 are done. Updated after the second session. Nothing is running.
 
-## Done and verified (tasks 1 to 15, 16.1 to 16.5, 17.1 to 17.4)
+## Done and verified (tasks 1 to 18)
 
-From the repo root, `typecheck`, `lint`, `format:check`, `build` and `npm test` are green: 80 test files, 1260 tests pass, 111 skipped (PostgreSQL, see risks). Node is not on PATH in the Kiro shell; run `$env:Path = "C:\Program Files\nodejs;" + $env:Path` first.
+From the repo root, `typecheck`, `lint`, `format:check`, `build` and 
+pm test` are green: 84 test files, 1372 tests pass, 111 skipped (PostgreSQL, see risks). Node is not on PATH in the Kiro shell; run `$env:Path = "C:\Program Files\nodejs;" + $env:Path` first.
 
 - 15.2 finished: type error in `LoginPage.test.tsx` fixed, all admin routes confirmed, tests added for age groups, users, start list, timekeepers, results and certificates. Bugs fixed on the way: start-list field errors, silent failure of the timekeeper candidate load, password label and focus on the results page, placeholder insertion on an unfocused certificate text field.
 - 16.5 timekeeping UI in `features/timekeeping` (TimekeepingPage, TimekeepingView, SyncStatus, record feed over SSE, device settings).
@@ -13,8 +14,7 @@ From the repo root, `typecheck`, `lint`, `format:check`, `build` and `npm test` 
 
 ## Remaining
 
-- 16.6 accessibility and responsive tests (axe, 360 px no horizontal scroll, keyboard traversal, outdoor contrast). jsdom has no layout, so 44 px targets and 360 px fit are only checked against the CSS source so far. A real-browser check (for example Playwright) would settle this; decide whether to add it.
-- 18 final checkpoint.
+Nothing in the task list. 16.6 is in `apps/web/src/a11y/`; its jsdom limits (real 360 px overflow, rendered 44 px size, real contrast) are listed under "Browser checks" in `apps/web/README.md`. A Playwright check would close them.
 
 ## Placeholders to fill in
 
@@ -34,7 +34,8 @@ From the repo root, `typecheck`, `lint`, `format:check`, `build` and `npm test` 
 - Timekeeping page loads the event and start list from the network and does not cache them, so participant names stay off the device. The page cannot be opened while offline; once open, going offline works. Say if a cache is wanted.
 - Timekeeping start number lookup uses `GET /start-list` because timekeepers lack `registration.manage`.
 - Both timekeeping sounds are off by default.
-- Docker image: `node:24-bookworm-slim`, no native compilation (prebuilt binaries of `@node-rs/argon2` and `better-sqlite3`).
+- Docker image: 
+ode:24-bookworm-slim`, no native compilation (prebuilt binaries of `@node-rs/argon2` and `better-sqlite3`).
 - release-please runs as one root component; the whole release flow is in one workflow because a release made with `GITHUB_TOKEN` does not trigger other workflows.
 
 ## Open risks
@@ -43,7 +44,8 @@ From the repo root, `typecheck`, `lint`, `format:check`, `build` and `npm test` 
 - PostgreSQL paths are reviewed by reading only. 111 tests are skipped without `TEST_POSTGRES_URL`; the CI job `test-postgres` should run them.
 - Behind a reverse proxy without `TRUST_PROXY=true`, all visitors share one IP, so the results-password lockout can lock everyone out. Documented in `docs/reverse-proxy.md`.
 - Public certificate endpoint has no rate limit. Access password minimum length is 4. The access cookie has no server-side expiry. Rate-limit counters are in memory. All listed in the README.
-- `npm audit` reports dev-time issues in the Vite 5 / vitest / workbox-build chain; production dependencies are clean.
+- 
+pm audit` reports dev-time issues in the Vite 5 / vitest / workbox-build chain; production dependencies are clean.
 - Small gaps noticed during audits: after an administrator removes their own administrator role the session roles are not refreshed until the next request; a template applied to an event with registrations returns `reassigned` but the page does not show it; the certificate preview cannot show whether the stored image is a logo or a background (needs an `api.certificates.imageKind()` reading `X-Certificate-Image-Kind`).
 - No git commit exists yet (`main` has no commits). release-please needs Conventional Commit history.
 

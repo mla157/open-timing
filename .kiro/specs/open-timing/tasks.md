@@ -242,7 +242,7 @@ Implementation language: TypeScript (Node.js LTS), as chosen in the design. The 
     - Age group filter, not-yet-published state, password prompt, certificate action, 360 px layout
     - _Requirements: 7.6, 7.8, 8.2, 8.7, 9.1, 9.6, 9.7, 13.4_
 
-- [ ] 16. Implement the timekeeping view
+- [x] 16. Implement the timekeeping view
   - [x] 16.1 Implement offline queue and clock sync client
     - IndexedDB queue uploading in recording order, `recordIdentifier` generation, offset measurement every 60 seconds or less, station name prompt on first use
     - _Requirements: 6.4, 6.5, 6.6, 18.3, 18.4, 18.5, 18.11, 18.14_
@@ -258,7 +258,7 @@ Implementation language: TypeScript (Node.js LTS), as chosen in the design. The 
   - [x] 16.5 Implement the timekeeping UI
     - Start and finish actions with 44 px targets, record type switch, live list via SSE, start number lookup within 200 ms with unknown-number and maximum warnings, acoustic options, sync and offline indicators, countdown mode, outdoor mode persisted on the device, full keyboard access
     - _Requirements: 5.9, 6.1, 6.2, 6.3, 6.7, 16.1, 16.2, 16.3, 16.4, 16.5, 17.8, 17.15, 18.7, 18.8, 18.9, 20.1, 20.2, 20.3, 20.4, 20.5, 20.6_
-  - [~] 16.6 Write accessibility and responsive tests
+  - [x] 16.6 Write accessibility and responsive tests
     - axe checks, 360 px no horizontal scroll, keyboard traversal, outdoor contrast
     - _Requirements: 6.1, 13.4, 17.8, 20.2, 20.4_
 
@@ -279,7 +279,7 @@ Implementation language: TypeScript (Node.js LTS), as chosen in the design. The 
     - Document the commit convention and the required secrets in the contribution guide
     - _Requirements: 11.8, 14.6, 14.7, 14.8, 14.9, 14.10_
 
-- [~] 18. Final checkpoint - Ensure all tests pass
+- [x] 18. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
