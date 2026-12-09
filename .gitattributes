@@ -1,0 +1,3 @@
+# Normalize line endings: the repository stores LF; files are checked out with LF on every
+# platform, so Prettier (`endOfLine: lf`) and the shell scripts behave the same everywhere.
+* text=auto eol=lf

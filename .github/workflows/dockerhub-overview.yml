@@ -1,0 +1,36 @@
+name: Docker Hub overview
+
+# Keeps the Docker Hub image page in sync with docs/docker-hub.md. Runs when the overview file
+# changes on main, and on demand, so the page can be refreshed without a release.
+on:
+  push:
+    branches: [main]
+    paths: ['docs/docker-hub.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dockerhub-overview
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync overview to Docker Hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Update the Docker Hub overview
+        uses: peter-evans/dockerhub-description@v5
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ secrets.DOCKERHUB_USERNAME }}/open-timing
+          readme-filepath: ./docs/docker-hub.md
+          # Completes relative links in the overview against the GitHub repository.
+          enable-url-completion: true
+          short-description: >-
+            Self-hosted sports timekeeping. One image serves the API and the PWA; SQLite by
+            default, PostgreSQL optional.

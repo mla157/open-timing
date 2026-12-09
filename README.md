@@ -144,6 +144,7 @@ This is an early version. Be aware of these points:
 ## Documentation
 
 - [docs/configuration.md](docs/configuration.md): environment variables
+- [docs/docker-hub.md](docs/docker-hub.md): the overview shown on the Docker Hub image page
 - [docs/reverse-proxy.md](docs/reverse-proxy.md): TLS, headers, `TRUST_PROXY`, SSE buffering
 - [docs/backup-restore.md](docs/backup-restore.md): backup and restore
 - [docs/results-and-truncation.md](docs/results-and-truncation.md): how results are computed
