@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/mla157/open-timing/compare/v1.0.1...v1.0.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **docker:** install dependencies without lifecycle scripts ([9d86838](https://github.com/mla157/open-timing/commit/9d868382843e7749cc71a1f723e4b87c202906b2))
+
 ## [1.0.1](https://github.com/mla157/open-timing/compare/v1.0.0...v1.0.1) (2026-12-08)
 
 
