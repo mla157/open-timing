@@ -85,11 +85,12 @@ jobs:
       - run: npm run build
       - run: npm test -- apps/api
 
-  # Builds the image for both platforms without pushing it (Req 11.8). The amd64 image is also
-  # started once to check the health endpoint and the non-root user (Req 11.6, 11.11).
+  # Builds the image without pushing it (Req 11.8). The amd64 image is also started once to check
+  # the health endpoint and the non-root user (Req 11.6, 11.11). Every push to main and every pull
+  # request builds and smoke-tests amd64, so a broken Dockerfile does not surface only at release
+  # time; pull requests also build the arm64 image.
   docker:
-    name: Docker image (amd64, arm64)
-    if: github.event_name == 'pull_request'
+    name: Docker image
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -126,6 +127,7 @@ jobs:
           test "$uid" != "0"
 
       - name: Build multi-arch image (not pushed)
+        if: github.event_name == 'pull_request'
         uses: docker/build-push-action@v7
         with:
           context: .

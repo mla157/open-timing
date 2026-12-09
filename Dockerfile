@@ -21,7 +21,9 @@ COPY packages/shared/package.json packages/shared/
 COPY packages/domain/package.json packages/domain/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-RUN --mount=type=cache,target=/root/.npm npm ci
+# --ignore-scripts: better-sqlite3 ships prebuilt binaries, but npm ci would otherwise run an
+# implicit node-gyp rebuild that needs a toolchain this slim image does not have.
+RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts
 
 COPY . .
 RUN npm run build
