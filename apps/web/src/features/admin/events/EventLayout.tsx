@@ -8,6 +8,7 @@ import { useI18n, type MessageKey } from '../../../i18n';
 import NotFoundPage from '../../not-found';
 import AgeGroupsPage from '../age-groups/AgeGroupsPage';
 import { LoadBoundary, useLoad } from '../lib/use-load';
+import RecordsPage from '../records/RecordsPage';
 import RegistrationsPage from '../registrations/RegistrationsPage';
 import CertificatesPage from '../results/CertificatesPage';
 import ResultsPage from '../results/ResultsPage';
@@ -21,6 +22,7 @@ const TABS: readonly { path: string; label: MessageKey }[] = [
   { path: 'settings', label: 'admin.events.tabs.settings' },
   { path: 'age-groups', label: 'admin.events.tabs.ageGroups' },
   { path: 'registrations', label: 'admin.events.tabs.registrations' },
+  { path: 'records', label: 'admin.events.tabs.records' },
   { path: 'start-list', label: 'admin.events.tabs.startList' },
   { path: 'results', label: 'admin.events.tabs.results' },
   { path: 'certificates', label: 'admin.events.tabs.certificates' },
@@ -113,6 +115,7 @@ function EventFrame({ context }: { context: EventContextValue }) {
           <Route path="settings" element={<EventSettingsPage />} />
           <Route path="age-groups" element={<AgeGroupsPage />} />
           <Route path="registrations" element={<RegistrationsPage />} />
+          <Route path="records" element={<RecordsPage />} />
           <Route path="start-list" element={<StartListPage />} />
           <Route path="start-list/print" element={<StartListPrintPage />} />
           <Route path="results" element={<ResultsPage />} />

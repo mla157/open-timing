@@ -166,6 +166,7 @@ describe('event settings page', () => {
       'Einstellungen',
       'Altersklassen',
       'Anmeldungen',
+      'Zeiten',
       'Startliste',
       'Ergebnisse',
       'Urkunden',

@@ -6,8 +6,8 @@ coding agents should read `AGENTS.md` at the repository root.
 ## Done and verified
 
 - All specification tasks (`tasks.md`, tasks 1 to 18) are implemented. From the repository root,
-  `typecheck`, `lint`, `format:check`, `build` and `npm test` are green: 117 test files,
-  1605 tests pass and 144 are skipped (PostgreSQL cases without `TEST_POSTGRES_URL`).
+  `typecheck`, `lint`, `format:check`, `build` and `npm test` are green: 119 test files,
+  1624 tests pass and 145 are skipped (PostgreSQL cases without `TEST_POSTGRES_URL`).
 - Releases: v1.0.0, v1.0.1, v1.0.2 (2026-12-09). Multi-architecture Docker images (linux/amd64 and
   linux/arm64) are published on Docker Hub for 1.0.2 with tags `latest`, `1.0` and `1.0.2`; the
   source archive and checksum are attached to each GitHub release.
@@ -45,6 +45,9 @@ coding agents should read `AGENTS.md` at the repository root.
   every 20 s while published, events can be duplicated (settings and age groups, no
   registrations or times), and the start-list form previews how many registrations will receive
   a start number. The age-group templates include the German Cycling (BDR) road racing classes.
+- The organizer has a "Times" tab per event (`/admin/events/:id/records`): all time records with
+  a filter (all / unassigned / flagged), the participant's name, assignment of unassigned times
+  by start number and audited deletion.
 - Phase 2, the 1.3.0 subset: an unassigned start record suggests the nearest scheduled participant
   and assigns with one tap; the registration table changes the participation status in bulk; a
   late entry pre-fills the next start number and start time (the organizer create endpoint takes
