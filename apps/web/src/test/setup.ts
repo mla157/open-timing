@@ -51,6 +51,7 @@ if (typeof document !== 'undefined') {
     cleanup();
     document.documentElement.removeAttribute('lang');
     document.documentElement.removeAttribute('data-outdoor');
+    document.documentElement.removeAttribute('data-theme');
     document.title = '';
     storage.clear();
   });

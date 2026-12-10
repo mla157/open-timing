@@ -32,6 +32,12 @@ export const messages: Translation<typeof de> = {
   language: {
     label: 'Language',
   },
+  theme: {
+    label: 'Theme',
+    system: 'System',
+    light: 'Light',
+    dark: 'Dark',
+  },
   layout: {
     skipToContent: 'Skip to content',
     mainNavigation: 'Main navigation',

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { LanguageSwitcher, useI18n } from '../i18n';
+import { ThemeSwitcher } from '../theme/ThemeSwitcher';
 import { UpdatePrompt } from '../pwa/UpdatePrompt';
 import { useApi } from '../api';
 import type { AppMeta } from '../api/types';
@@ -156,6 +157,7 @@ export function AppLayout() {
           </nav>
           <div className="app-header__tools">
             <LanguageSwitcher />
+            <ThemeSwitcher />
             {auth.user === null ? null : (
               <div className="app-header__user">
                 <NavLink to="/account" className="app-header__user-name">

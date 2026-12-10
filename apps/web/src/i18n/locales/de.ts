@@ -37,6 +37,12 @@ export const messages = {
   language: {
     label: 'Sprache',
   },
+  theme: {
+    label: 'Darstellung',
+    system: 'System',
+    light: 'Hell',
+    dark: 'Dunkel',
+  },
   layout: {
     skipToContent: 'Zum Inhalt springen',
     mainNavigation: 'Hauptnavigation',

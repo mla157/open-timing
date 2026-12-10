@@ -9,9 +9,13 @@ import { AuthProvider } from './auth/AuthProvider';
 import { I18nProvider } from './i18n';
 import { registerServiceWorker } from './pwa/register';
 import { routes } from './routes';
+import { applyTheme, loadTheme } from './theme/theme';
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('index.html has no #root element');
+
+// Before the first render, so the page never flashes the wrong scheme.
+applyTheme(loadTheme());
 
 const router = createBrowserRouter(routes);
 
