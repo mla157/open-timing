@@ -5,7 +5,7 @@
  */
 import { act, render, type RenderResult } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import type { Api, EventView, StartListEntry, TimeRecordUpload, TimeRecordView } from '../../api';
 import { createFormatters } from '../../i18n/format';
 import {
@@ -17,7 +17,7 @@ import {
 import { renderWithProviders } from '../../test/render';
 import { formatTimeOfDay } from './clock';
 import type { SettingsStorage } from './settings';
-import type { SoundPlayer } from './sound';
+import type { SoundKind, SoundPlayer } from './sound';
 import { MemorySyncStorage } from './sync';
 import { createTestEnvironment, type TestEnvironment } from './sync/test-support';
 import TimekeepingPage from './TimekeepingPage';
@@ -246,8 +246,8 @@ export class MemorySettings implements SettingsStorage {
   }
 }
 
-export function fakeSound(): SoundPlayer & { play: ReturnType<typeof vi.fn> } {
-  return { play: vi.fn(), prepare: vi.fn() };
+export function fakeSound(): SoundPlayer & { play: Mock<(kind: SoundKind) => void> } {
+  return { play: vi.fn<(kind: SoundKind) => void>(), prepare: vi.fn() };
 }
 
 export interface RenderedPage extends RenderResult {

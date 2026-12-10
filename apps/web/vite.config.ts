@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { workboxOptions } from './src/pwa/workbox-options';
+import { workboxOptions } from './src/pwa/workbox-options.ts';
 
 /** Where the dev server forwards `/api` and `/health`. */
 const apiTarget = process.env['OPEN_TIMING_API_URL'] ?? 'http://localhost:3000';

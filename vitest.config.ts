@@ -1,14 +1,28 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  // Components are written in TSX with the automatic JSX runtime (see apps/web/tsconfig.json).
-  esbuild: { jsx: 'automatic' },
   test: {
-    include: ['packages/*/src/**/*.test.ts', 'apps/*/src/**/*.test.{ts,tsx}'],
-    environment: 'node',
-    // Frontend tests need a DOM. Everything else stays on node.
-    environmentMatchGlobs: [['apps/web/**', 'jsdom']],
-    // Cleans up rendered components after each frontend test; does nothing in node tests.
-    setupFiles: ['apps/web/src/test/setup.ts'],
+    // One project per environment: the API and the packages run in node, the React app in
+    // jsdom (which brings the DOM that Testing Library needs).
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'node',
+          include: ['packages/*/src/**/*.test.ts', 'apps/api/src/**/*.test.ts'],
+          environment: 'node',
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'web',
+          include: ['apps/web/src/**/*.test.{ts,tsx}'],
+          environment: 'jsdom',
+          // Cleans up rendered components after each frontend test.
+          setupFiles: ['apps/web/src/test/setup.ts'],
+        },
+      },
+    ],
   },
 });
