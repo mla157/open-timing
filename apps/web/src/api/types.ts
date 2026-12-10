@@ -69,6 +69,22 @@ export interface UpdateUserInput {
   password?: string;
 }
 
+/** The signed-in user's own account. */
+export interface UpdateAccountInput {
+  displayName?: string;
+  currentPassword?: string;
+  newPassword?: string;
+}
+
+export interface AccountSession {
+  /** Hash of the session token; not usable as a token. */
+  id: string;
+  createdAt: number;
+  lastSeenAt: number;
+  /** Whether this is the session of the current request. */
+  current: boolean;
+}
+
 export interface EventGrantEntry {
   userId: string;
   eventId: string;

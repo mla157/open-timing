@@ -69,6 +69,7 @@ export function AppLayout() {
               {t('layout.home')}
             </NavLink>
             {canManage ? <NavLink to="/admin">{t('layout.admin')}</NavLink> : null}
+            {auth.user === null ? null : <NavLink to="/account">{t('layout.account')}</NavLink>}
             {auth.user === null && !auth.setupRequired ? (
               <NavLink to="/login">{t('layout.login')}</NavLink>
             ) : null}

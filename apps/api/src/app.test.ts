@@ -49,8 +49,16 @@ function suite(kind: DbKind, skip: boolean): void {
         const { app } = await create();
         const res = await app.inject({ method: 'GET', url: '/api/openapi.json' });
         expect(res.statusCode).toBe(200);
-        const doc = res.json<{ openapi: string; paths: Record<string, unknown> }>();
+        const doc = res.json<{
+          openapi: string;
+          info: { version: string };
+          paths: Record<string, unknown>;
+        }>();
         expect(doc.openapi).toMatch(/^3\./);
+        const { version } = JSON.parse(
+          fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'),
+        ) as { version: string };
+        expect(doc.info.version).toBe(version);
         expect(Object.keys(doc.paths)).toEqual(
           expect.arrayContaining(['/health', '/api/auth/login', '/api/users', '/api/setup/admin']),
         );
@@ -364,6 +372,130 @@ function suite(kind: DbKind, skip: boolean): void {
           });
           expect(res.statusCode).toBe(409);
         }
+      });
+
+      it('keeps one active administrator when two administrators demote themselves concurrently', async () => {
+        const tt = await create();
+        const admin = await setupAdmin(tt);
+        const me = await tt.app.inject({
+          method: 'GET',
+          url: '/api/auth/me',
+          headers: { cookie: admin },
+        });
+        const firstId = me.json<{ user: { id: string } }>().user.id;
+        const second = await createUser(tt, admin, 'admin2@example.org', ['administrator']);
+        const secondCookie = cookieFrom(
+          (await login(tt, 'admin2@example.org', 'a long enough password')).headers['set-cookie'],
+        );
+        // Two admins demote themselves at the same time. Exactly one must win; the other keeps
+        // the last administrator. Without the users table lock both pass on PostgreSQL.
+        const responses = await Promise.all([
+          tt.app.inject({
+            method: 'PATCH',
+            url: `/api/users/${firstId}`,
+            headers: { cookie: admin },
+            payload: { roles: ['organizer'] },
+          }),
+          tt.app.inject({
+            method: 'PATCH',
+            url: `/api/users/${second.id}`,
+            headers: { cookie: secondCookie },
+            payload: { roles: ['organizer'] },
+          }),
+        ]);
+        expect(responses.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+        const rows = await tt.db.all<{ roles: string; active: number }>(
+          'SELECT roles, active FROM users',
+        );
+        const activeAdmins = rows.filter((row) => {
+          const roles = JSON.parse(row.roles) as string[];
+          return Number(row.active) === 1 && roles.includes('administrator');
+        });
+        expect(activeAdmins).toHaveLength(1);
+      });
+
+      it('lets a user update their own name and password, ending the other sessions', async () => {
+        const tt = await create();
+        const first = await setupAdmin(tt);
+        const second = cookieFrom(
+          (await login(tt, ADMIN.email, ADMIN.password)).headers['set-cookie'],
+        );
+        const renamed = await tt.app.inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: { cookie: first },
+          payload: { displayName: '  Olivia  ' },
+        });
+        expect(renamed.statusCode).toBe(200);
+        expect(renamed.json<{ user: { displayName: string } }>().user.displayName).toBe('Olivia');
+
+        const wrong = await tt.app.inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: { cookie: first },
+          payload: { currentPassword: 'not the password', newPassword: 'a new long password' },
+        });
+        expect(wrong.statusCode).toBe(400);
+        expect(wrong.json<{ error: string }>().error).toBe('invalid_current_password');
+
+        const changed = await tt.app.inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: { cookie: first },
+          payload: { currentPassword: ADMIN.password, newPassword: 'a new long password' },
+        });
+        expect(changed.statusCode).toBe(200);
+
+        // The session that changed the password stays; the other one is gone.
+        const me = (cookie: string) =>
+          tt.app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } });
+        expect((await me(first)).statusCode).toBe(200);
+        expect((await me(second)).statusCode).toBe(401);
+        // The old password no longer works; the new one does.
+        expect((await login(tt, ADMIN.email, ADMIN.password)).statusCode).toBe(401);
+        expect((await login(tt, ADMIN.email, 'a new long password')).statusCode).toBe(200);
+      });
+
+      it('lists own sessions and can end the other sessions or log out everywhere', async () => {
+        const tt = await create();
+        const first = await setupAdmin(tt);
+        const second = cookieFrom(
+          (await login(tt, ADMIN.email, ADMIN.password)).headers['set-cookie'],
+        );
+        const list = await tt.app.inject({
+          method: 'GET',
+          url: '/api/users/me/sessions',
+          headers: { cookie: first },
+        });
+        expect(list.statusCode).toBe(200);
+        const sessions = list.json<{ sessions: { current: boolean }[] }>().sessions;
+        expect(sessions).toHaveLength(2);
+        expect(sessions.filter((session) => session.current)).toHaveLength(1);
+
+        const outOthers = await tt.app.inject({
+          method: 'POST',
+          url: '/api/users/me/sessions/logout-others',
+          headers: { cookie: first },
+        });
+        expect(outOthers.statusCode).toBe(204);
+        const me = (cookie: string) =>
+          tt.app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } });
+        expect((await me(second)).statusCode).toBe(401);
+        expect((await me(first)).statusCode).toBe(200);
+
+        // A fresh login creates a second session again; logging out everywhere ends both.
+        const third = cookieFrom(
+          (await login(tt, ADMIN.email, ADMIN.password)).headers['set-cookie'],
+        );
+        const outAll = await tt.app.inject({
+          method: 'DELETE',
+          url: '/api/users/me/sessions',
+          headers: { cookie: first },
+        });
+        expect(outAll.statusCode).toBe(204);
+        expect(String(outAll.headers['set-cookie'])).toContain('open_timing_session=');
+        expect((await me(first)).statusCode).toBe(401);
+        expect((await me(third)).statusCode).toBe(401);
       });
 
       it('lets organizers grant a timekeeper access to an event only (Req 10.8)', async () => {

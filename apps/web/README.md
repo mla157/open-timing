@@ -110,10 +110,14 @@ in `responsive.test.ts`.
 
 ## Browser checks
 
-jsdom has no layout engine, no style cascade and no real focus handling, so these are not
-verified by the tests above. Check them by hand before a release, or add a Playwright check
-later (none exists yet). Use a 360 px wide viewport, with and without outdoor mode
-(`html[data-outdoor="true"]`), in German and English.
+The Playwright suite in `e2e/` runs in a real Chromium against the built app (see
+`CONTRIBUTING.md`): first-run setup, login and logout, the account page, event creation, public
+registration, the start list, recording start and finish times, publishing results, the public
+results page and the 360 px layout. It runs in CI on every pull request and push to `main`.
+
+Everything else that jsdom cannot check is still worth a manual look before a release. Use a
+360 px wide viewport, with and without outdoor mode (`html[data-outdoor="true"]`), in German and
+English.
 
 - **No horizontal scroll at 360 px** (Req 6.1, 20.4): `document.documentElement.scrollWidth`
   equals `clientWidth` on the timekeeping view with records, warnings and a long station name,

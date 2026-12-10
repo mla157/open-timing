@@ -85,6 +85,23 @@ jobs:
       - run: npm run build
       - run: npm test -- apps/api
 
+  # Browser-level checks that jsdom cannot do: the real setup/login/account flows and the 360 px
+  # layout. The API serves the built PWA; the test database is created in a temporary directory.
+  e2e:
+    name: Browser E2E (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
   # Builds the image without pushing it (Req 11.8). The amd64 image is also started once to check
   # the health endpoint and the non-root user (Req 11.6, 11.11). Every push to main and every pull
   # request builds and smoke-tests amd64, so a broken Dockerfile does not surface only at release

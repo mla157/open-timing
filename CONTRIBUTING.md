@@ -12,7 +12,7 @@ Docker is optional. You need it only to run a local PostgreSQL for the PostgreSQ
 build the image.
 
 ```sh
-git clone <repository-url> open-timing
+git clone https://github.com/mla157/open-timing open-timing
 cd open-timing
 npm ci
 npm run build
@@ -54,9 +54,18 @@ Run these from the repository root.
 | `npm run format`       | Formats all files with Prettier.                              |
 | `npm run format:check` | Checks the formatting without changing files. CI uses this.   |
 | `npm test`             | Runs all tests once (Vitest).                                 |
+| `npm run test:e2e`     | Runs the browser end-to-end tests (Playwright, Chromium).     |
 
-A pull request must pass `build`, `lint`, `typecheck`, `format:check` and `test`. Run them
-before you push.
+A pull request must pass `build`, `lint`, `typecheck`, `format:check`, `test` and `test:e2e`. Run
+them before you push.
+
+The browser tests need the built app and a Chromium download once:
+
+```sh
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
 
 ## Project layout
 
@@ -69,11 +78,12 @@ packages/
   domain/         Pure logic without I/O: results and ranking, age groups, start list,
                   CSV and Event JSON, clock sync, attempt limiter, authorization, privacy
 docs/             Operator documentation
-.kiro/specs/      Requirements, design and task list of the project
+docs/spec/        Requirements, design and task list of the project
+AGENTS.md         Guidance for coding agents
 ```
 
 Keep calculations in `packages/domain` as pure functions. The API and the web app call them, so
-that a result is the same wherever it is computed. Read `.kiro/specs/open-timing/requirements.md`
+that a result is the same wherever it is computed. Read `docs/spec/requirements.md`
 and `design.md` for the reasons behind the design.
 
 The database layer supports SQLite and PostgreSQL through one schema definition

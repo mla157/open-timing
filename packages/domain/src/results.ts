@@ -56,6 +56,9 @@ export function calculateResults(
       return { registrationId: reg.id, status: 'incomplete' };
     }
     if (start !== undefined && finish !== undefined) {
+      // A finish before its start cannot be a valid elapsed time (wrong assignment, clock jump).
+      // Treat it like a missing start instead of ranking a negative time.
+      if (finish < start) return { registrationId: reg.id, status: 'incomplete' };
       const full = elapsedMs(start, finish);
       return {
         registrationId: reg.id,

@@ -1,9 +1,11 @@
 import type { ApiClient } from './client';
 import type {
+  AccountSession,
   AuditLogEntry,
   CreateUserInput,
   EventGrantEntry,
   PublicUser,
+  UpdateAccountInput,
   UpdateUserInput,
 } from './types';
 
@@ -26,6 +28,17 @@ export function usersApi(client: ApiClient) {
           body: input,
         })
       ).user,
+
+    /** Update the signed-in user's own display name or password (any role). */
+    updateMe: async (input: UpdateAccountInput) =>
+      (await client.json<{ user: PublicUser }>('PATCH', '/api/users/me', { body: input })).user,
+    /** The signed-in user's sessions, oldest first, including the current one. */
+    sessions: async () =>
+      (await client.json<{ sessions: AccountSession[] }>('GET', '/api/users/me/sessions')).sessions,
+    /** End every session except the current one. */
+    logoutOthers: () => client.json<undefined>('POST', '/api/users/me/sessions/logout-others'),
+    /** End every session, including the current one. */
+    logoutEverywhere: () => client.json<undefined>('DELETE', '/api/users/me/sessions'),
 
     /** Timekeepers with access to an event. */
     listGrants: async (eventId: string) =>

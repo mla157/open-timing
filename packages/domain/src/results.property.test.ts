@@ -173,6 +173,28 @@ describe('Feature: open-timing, Property 9: Incomplete classification', () => {
       runs,
     );
   });
+
+  it('is incomplete when the finish lies before the start', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 10 ** 9 }),
+        fc.integer({ min: 1, max: 10 ** 6 }),
+        resolutionArb,
+        (start, gap, resolution) => {
+          const [result] = calculateResults(
+            [{ id: 'x', participationStatus: 'ok' }],
+            [rec('x', 'start', start), rec('x', 'finish', start - gap)],
+            resolution,
+          );
+          expect(result?.status).toBe('incomplete');
+          expect(result?.overallRank).toBeUndefined();
+          expect(result?.elapsedMsFull).toBeUndefined();
+          expect(result?.elapsedTruncatedMs).toBeUndefined();
+        },
+      ),
+      runs,
+    );
+  });
 });
 
 describe('Feature: open-timing, Property 10: Non-finishing statuses are excluded from ranking', () => {

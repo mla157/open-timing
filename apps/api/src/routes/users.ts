@@ -4,11 +4,23 @@ import { ROLES, type Role } from '@open-timing/shared';
 import type { FastifyInstance } from 'fastify';
 import { audit } from '../audit.js';
 import { loadManagedEvent } from '../auth/event-access.js';
-import { requireAction } from '../auth/guards.js';
-import { hashPassword, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../auth/passwords.js';
-import { toPublicUser, type AppContext } from '../context.js';
-import type { Repositories, UserRow } from '../db/repositories.js';
-import { badRequest, conflict, errorResponseSchema, notFound } from '../http/errors.js';
+import { requireAction, requireAuth } from '../auth/guards.js';
+import {
+  hashPassword,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  verifyPassword,
+} from '../auth/passwords.js';
+import { SESSION_COOKIE } from '../auth/sessions.js';
+import { toPublicUser, type AppContext, type AuthContext } from '../context.js';
+import { createRepositories, type Repositories, type UserRow } from '../db/repositories.js';
+import {
+  badRequest,
+  conflict,
+  errorResponseSchema,
+  notFound,
+  unauthorized,
+} from '../http/errors.js';
 import { normalizeEmail, publicUserSchema, sendResetEmail } from './auth.js';
 
 const rolesSchema = {
@@ -163,7 +175,14 @@ export function registerUserRoutes(app: FastifyInstance, ctx: AppContext): void 
       };
       const passwordHash = password !== undefined ? await hashPassword(password) : undefined;
       const actor = request.auth?.user.id;
-      await ctx.store.transaction(async (r) => {
+      await ctx.store.db.transaction(async (tx) => {
+        // On PostgreSQL, two concurrent demotions/deactivations of the last two administrators
+        // would otherwise both see the other one as active and both commit, leaving none. The
+        // table lock serializes them, like the first-run setup. SQLite already serializes writers.
+        if (tx.dialect === 'postgres') {
+          await tx.run('LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE');
+        }
+        const r = createRepositories(tx);
         await assertAdminRemains(r, target, next);
         await r.users.update(target.id, {
           displayName: next.displayName,
@@ -197,6 +216,176 @@ export function registerUserRoutes(app: FastifyInstance, ctx: AppContext): void 
       });
       const updated = await repos.users.findById(target.id);
       return { user: toPublicUser(updated ?? next) };
+    },
+  );
+
+  // --- own account (any signed-in user) ------------------------------------------------------
+
+  const accountResponse = { type: 'object', properties: { user: publicUserSchema } } as const;
+  const sessionListSchema = {
+    type: 'object',
+    properties: {
+      sessions: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            createdAt: { type: 'integer' },
+            lastSeenAt: { type: 'integer' },
+            current: { type: 'boolean' },
+          },
+        },
+      },
+    },
+  } as const;
+
+  function ownAuth(request: { auth: AuthContext | null }): AuthContext {
+    if (request.auth === null) throw unauthorized();
+    return request.auth;
+  }
+
+  app.patch<{
+    Body: { displayName?: string; currentPassword?: string; newPassword?: string };
+  }>(
+    '/api/users/me',
+    {
+      preHandler: requireAuth,
+      schema: {
+        tags: ['users'],
+        summary:
+          'Update your own display name or password. A password change ends every other session.',
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          minProperties: 1,
+          properties: {
+            displayName: { type: 'string', minLength: 1, maxLength: 100, pattern: '\\S' },
+            currentPassword: { type: 'string', minLength: 1, maxLength: PASSWORD_MAX_LENGTH },
+            newPassword: passwordSchema,
+          },
+        },
+        response: { 200: accountResponse, 400: errorResponseSchema },
+      },
+    },
+    async (request) => {
+      const auth = ownAuth(request);
+      const { displayName, currentPassword, newPassword } = request.body;
+      const wantsPassword = currentPassword !== undefined || newPassword !== undefined;
+      if (wantsPassword && (currentPassword === undefined || newPassword === undefined)) {
+        throw badRequest(
+          'password_change_incomplete',
+          'Send both the current password and the new password.',
+        );
+      }
+      let passwordHash: string | undefined;
+      if (currentPassword !== undefined && newPassword !== undefined) {
+        if (!(await verifyPassword(auth.user.passwordHash, currentPassword))) {
+          throw badRequest('invalid_current_password', 'The current password is not correct.');
+        }
+        passwordHash = await hashPassword(newPassword);
+      }
+      const name = displayName?.trim();
+      await ctx.store.transaction(async (r) => {
+        await r.users.update(auth.user.id, {
+          ...(name !== undefined ? { displayName: name } : {}),
+          ...(passwordHash !== undefined
+            ? { passwordHash, failedLoginCount: 0, lockedUntil: null }
+            : {}),
+        });
+        // Keep this session; every other device has to sign in again with the new password.
+        if (passwordHash !== undefined) {
+          await r.sessions.deleteOthers(auth.user.id, auth.sessionId);
+        }
+        await audit(
+          ctx,
+          {
+            entity: 'user',
+            entityId: auth.user.id,
+            action: passwordHash !== undefined ? 'user.password.change' : 'user.update',
+            userId: auth.user.id,
+            ...(name !== undefined
+              ? { previousValue: { displayName: auth.user.displayName } }
+              : {}),
+          },
+          r,
+        );
+      });
+      const updated = await repos.users.findById(auth.user.id);
+      return { user: toPublicUser(updated ?? auth.user) };
+    },
+  );
+
+  app.get(
+    '/api/users/me/sessions',
+    {
+      preHandler: requireAuth,
+      schema: {
+        tags: ['users'],
+        summary: 'List your own sessions, oldest first',
+        response: { 200: sessionListSchema },
+      },
+    },
+    async (request) => {
+      const auth = ownAuth(request);
+      const sessions = await repos.sessions.listForUser(auth.user.id);
+      return {
+        sessions: sessions.map((session) => ({
+          id: session.id,
+          createdAt: session.createdAt,
+          lastSeenAt: session.lastSeenAt,
+          current: session.id === auth.sessionId,
+        })),
+      };
+    },
+  );
+
+  app.post(
+    '/api/users/me/sessions/logout-others',
+    {
+      preHandler: requireAuth,
+      schema: {
+        tags: ['users'],
+        summary: 'End every other session of your account',
+        response: { 204: { type: 'null' } },
+      },
+    },
+    async (request, reply) => {
+      const auth = ownAuth(request);
+      await repos.sessions.deleteOthers(auth.user.id, auth.sessionId);
+      await audit(ctx, {
+        entity: 'user',
+        entityId: auth.user.id,
+        action: 'user.sessions.revoke',
+        userId: auth.user.id,
+        details: { scope: 'others' },
+      });
+      return reply.code(204).send();
+    },
+  );
+
+  app.delete(
+    '/api/users/me/sessions',
+    {
+      preHandler: requireAuth,
+      schema: {
+        tags: ['users'],
+        summary: 'Log out everywhere, including this session',
+        response: { 204: { type: 'null' } },
+      },
+    },
+    async (request, reply) => {
+      const auth = ownAuth(request);
+      await repos.sessions.deleteByUser(auth.user.id);
+      await audit(ctx, {
+        entity: 'user',
+        entityId: auth.user.id,
+        action: 'user.sessions.revoke',
+        userId: auth.user.id,
+        details: { scope: 'all' },
+      });
+      void reply.clearCookie(SESSION_COOKIE, { path: '/' });
+      return reply.code(204).send();
     },
   );
 

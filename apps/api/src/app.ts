@@ -46,7 +46,29 @@ export interface AppDeps {
 
 const DEFAULT_SSE_HEARTBEAT_MS = 15_000;
 
-const API_VERSION = '0.0.0';
+/**
+ * Version reported in the OpenAPI document, read from the repository's `package.json`. The API
+ * lives two directories below the root (`apps/api/{src,dist}`), both in the repository and in the
+ * Docker image and release archive. The version is informational: never fail to start over it.
+ */
+function readApiVersion(): string {
+  try {
+    const packageJson = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../../../package.json',
+    );
+    const parsed: unknown = JSON.parse(fs.readFileSync(packageJson, 'utf8'));
+    if (typeof parsed === 'object' && parsed !== null && 'version' in parsed) {
+      const version = (parsed as { version?: unknown }).version;
+      if (typeof version === 'string' && version !== '') return version;
+    }
+  } catch {
+    // Fall through to the placeholder below.
+  }
+  return '0.0.0';
+}
+
+const API_VERSION = readApiVersion();
 
 /** Default location of the built PWA: `apps/web/dist`, relative to `apps/api/{src,dist}`. */
 export function defaultWebDistDir(): string {

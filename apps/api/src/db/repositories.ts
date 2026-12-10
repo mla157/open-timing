@@ -231,6 +231,10 @@ export interface Repositories {
     touch(id: string, now: number): Promise<void>;
     delete(id: string): Promise<void>;
     deleteByUser(userId: string): Promise<number>;
+    /** All sessions of a user, oldest first. */
+    listForUser(userId: string): Promise<SessionRow[]>;
+    /** Ends every session of the user except the one identified by `keepId`. */
+    deleteOthers(userId: string, keepId: string): Promise<number>;
     deleteIdleBefore(lastSeenBefore: number): Promise<number>;
   };
   passwordResetTokens: {
@@ -343,6 +347,9 @@ export function createRepositories(q: Queryable): Repositories {
         await t.sessions.delete(q, { id });
       },
       deleteByUser: (userId) => t.sessions.delete(q, { userId }),
+      listForUser: (userId) => t.sessions.select(q, { userId }, { orderBy: 'created_at, id' }),
+      deleteOthers: (userId, keepId) =>
+        q.run('DELETE FROM sessions WHERE user_id = ? AND id <> ?', [userId, keepId]),
       deleteIdleBefore: (before) => q.run('DELETE FROM sessions WHERE last_seen_at < ?', [before]),
     },
     passwordResetTokens: {

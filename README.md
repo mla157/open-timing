@@ -29,8 +29,9 @@ database.
 - **Certificates.** Certificate (Urkunde) PDFs for single participants or all of them, with an
   optional background image.
 - **Users and roles.** Administrator, Organizer and Timekeeper, with per-event grants for
-  timekeepers, login lockout after repeated failures, password reset by email, and an audit log
-  of authentication events and administrative changes.
+  timekeepers, login lockout after repeated failures, password reset by email, an account page to
+  change your own name and password and to manage your sessions, and an audit log of
+  authentication events and administrative changes.
 - **Privacy.** Deleting a registration deletes the personal data. Anonymizing an event replaces
   names and contact data and keeps the results.
 - **Data exchange.** Registration CSV and Event JSON export and import.
@@ -44,7 +45,7 @@ The repository contains a `Dockerfile`, a `docker-compose.yml` and an `.env.exam
 Docker with Compose 2.20 or newer.
 
 ```sh
-git clone <repository-url> open-timing
+git clone https://github.com/mla157/open-timing open-timing
 cd open-timing
 cp .env.example .env      # then edit .env, at least PUBLIC_URL
 docker compose up -d      # builds the image from this repository on the first run
@@ -60,7 +61,7 @@ described in [docs/configuration.md](docs/configuration.md).
 
 To use PostgreSQL, start the optional `postgres` service with `docker compose --profile postgres up -d`
 and set `DATABASE_URL` in `.env` as described in `.env.example`. To run a published image instead of building
-one, set `OPEN_TIMING_IMAGE` in `.env`, for example `<dockerhub-user>/open-timing:latest`.
+one, set `OPEN_TIMING_IMAGE` in `.env`, for example `mla157/open-timing:latest`.
 Check that the instance runs:
 
 ```sh

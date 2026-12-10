@@ -36,6 +36,12 @@ export const routes: RouteObject[] = [
       { path: 'events/:eventId/register', lazy: page(() => import('./features/registration')) },
       { path: 'events/:eventId/results', lazy: page(() => import('./features/results')) },
 
+      // Own account (any signed-in user)
+      {
+        element: <RequireRole />,
+        children: [{ path: 'account', lazy: page(() => import('./features/account')) }],
+      },
+
       // Organizer backend (task 15.2): the feature owns every route below /admin
       {
         element: <RequireRole roles={['administrator', 'organizer']} />,

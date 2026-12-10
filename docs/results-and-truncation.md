@@ -91,6 +91,10 @@ timing equipment before the event, and tell participants which one you use.
   results with their status.
 - A participant with a finish time but no start time is marked **incomplete** and gets no
   time or rank, until a start record is added or assigned.
+- A finish time **earlier than the start time** is treated the same way: the pair is
+  inconsistent (for example after a wrong assignment or a clock jump), so the participant is
+  **incomplete** and gets no time or rank until the records are corrected. A negative time is
+  never shown or ranked.
 
 ## What changes the results
 
