@@ -6,7 +6,8 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json",
+    "listener": "node dist/listener/main.js"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
@@ -17,7 +18,9 @@
     "fastify": "^5.12.8",
     "nodemailer": "^10.6.1",
     "pdf-lib": "^1.17.1",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "read-excel-file": "^9.3.25",
+    "write-excel-file": "^4.1.12"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",

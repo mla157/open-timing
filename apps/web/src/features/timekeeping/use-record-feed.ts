@@ -41,6 +41,8 @@ export interface RecordFeed {
   reload(): Promise<void>;
   /** Shows a record that was just stored on the device, then re-reads the queue. */
   addLocal(record: QueuedRecord): void;
+  /** Drops a pending record that was discarded on the device (undo) from the shown list. */
+  removeLocal(recordIdentifier: string): void;
   /** Puts a changed record of the server (for example after assigning it) into the list. */
   replace(record: TimeRecordView): void;
 }
@@ -168,5 +170,11 @@ export function useRecordFeed(options: UseRecordFeedOptions): RecordFeed {
     setById((current) => new Map(current).set(record.id, record));
   }, []);
 
-  return { status, error, server, pending, stream, reload, addLocal, replace };
+  const removeLocal = useCallback((recordIdentifier: string) => {
+    setPending((current) =>
+      current.filter((record) => record.recordIdentifier !== recordIdentifier),
+    );
+  }, []);
+
+  return { status, error, server, pending, stream, reload, addLocal, removeLocal, replace };
 }

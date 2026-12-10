@@ -15,6 +15,8 @@ export interface TimekeepingSettings {
   beepOnRecord: boolean;
   /** Warning sound for a start number that no registration has (Req 16.3). */
   warningSound: boolean;
+  /** Short vibration for every recorded time, on devices that can vibrate (roadmap 2.7). */
+  hapticOnRecord: boolean;
   /** Show the time remaining until the next scheduled start (Req 6.7). */
   countdown: boolean;
   /** `KeyboardEvent.key` of the Recording_Key (Req 17.7). */
@@ -29,6 +31,7 @@ export const DEFAULT_SETTINGS: TimekeepingSettings = {
   outdoor: false,
   beepOnRecord: false,
   warningSound: false,
+  hapticOnRecord: false,
   countdown: false,
   recordingKey: DEFAULT_RECORDING_KEY,
   recordType: 'finish',
@@ -59,6 +62,7 @@ export function parseSettings(raw: string | null): TimekeepingSettings {
     outdoor: flag(stored['outdoor'], DEFAULT_SETTINGS.outdoor),
     beepOnRecord: flag(stored['beepOnRecord'], DEFAULT_SETTINGS.beepOnRecord),
     warningSound: flag(stored['warningSound'], DEFAULT_SETTINGS.warningSound),
+    hapticOnRecord: flag(stored['hapticOnRecord'], DEFAULT_SETTINGS.hapticOnRecord),
     countdown: flag(stored['countdown'], DEFAULT_SETTINGS.countdown),
     recordingKey: resolveRecordingKey(
       typeof stored['recordingKey'] === 'string' ? stored['recordingKey'] : null,

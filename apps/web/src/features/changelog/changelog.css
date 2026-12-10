@@ -1,0 +1,31 @@
+.changelog {
+  max-width: 46rem;
+}
+
+.changelog__intro {
+  color: var(--color-text-muted);
+}
+
+.changelog h2 {
+  margin-top: var(--space-5);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.changelog h2:first-of-type {
+  margin-top: var(--space-3);
+  padding-top: 0;
+  border-top: none;
+}
+
+.changelog h3 {
+  margin-top: var(--space-4);
+}
+
+.changelog ul {
+  margin: 0 0 var(--space-3) var(--space-4);
+}
+
+.changelog li {
+  margin-bottom: var(--space-1);
+}

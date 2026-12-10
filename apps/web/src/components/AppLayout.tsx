@@ -56,17 +56,24 @@ function FooterMeta() {
     };
   }, [api]);
 
-  if (meta === undefined) return null;
-  const sha =
-    meta.revision !== null && SHA_PATTERN.test(meta.revision) ? meta.revision.slice(0, 7) : null;
+  const revision =
+    meta?.revision !== null && meta?.revision !== undefined && SHA_PATTERN.test(meta.revision)
+      ? meta.revision
+      : null;
   return (
     <p className="app-footer__meta">
-      {t('layout.version', { version: meta.version })}
-      {sha === null ? null : (
+      {meta === undefined ? null : (
+        <>
+          {t('layout.version', { version: meta.version })}
+          {' · '}
+        </>
+      )}
+      <Link to="/changelog">{t('layout.changelog')}</Link>
+      {revision === null ? null : (
         <>
           {' · '}
-          <a href={`${REPO_URL}/commit/${meta.revision}`} target="_blank" rel="noreferrer">
-            {sha}
+          <a href={`${REPO_URL}/commit/${revision}`} target="_blank" rel="noreferrer">
+            {revision.slice(0, 7)}
           </a>
         </>
       )}

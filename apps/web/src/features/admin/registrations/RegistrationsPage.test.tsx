@@ -270,6 +270,30 @@ describe('adding a registration (Req 4.2)', () => {
     );
   });
 
+  it('adds a late entry with the suggested start number and start time', async () => {
+    const user = userEvent.setup();
+    const { handlers, state } = setup([anna, bernd, { ...carla, startTime: 1_700_000_000_000 }]);
+    const dora = makeRegistration('r4', { firstName: 'Dora', lastName: 'Neumann' });
+    handlers['POST /api/events/e1/registrations'] = () => {
+      state.rows.push(dora);
+      return { status: 201, body: { registration: dora } };
+    };
+    const { calls } = renderAdmin(ROUTE, handlers);
+    await user.click(await screen.findByRole('button', { name: 'Nachmeldung' }));
+    const form = within(await dialog('Nachmeldung erfassen'));
+    // The highest start number is 12, so the late entry gets 13; the start time follows the
+    // latest one by the default interval of one minute.
+    expect((form.getByLabelText(/Startnummer/) as HTMLInputElement).value).toBe('13');
+    expect((form.getByLabelText(/Startzeit/) as HTMLInputElement).value).not.toBe('');
+    await fillValid(form, user);
+    await user.click(form.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    const post = calls.find((call) => call.method === 'POST');
+    expect(post?.body).toMatchObject({ startNumber: 13, startTime: 1_700_000_060_000 });
+  });
+
   it('names each invalid field the server rejects', async () => {
     const user = userEvent.setup();
     const { handlers } = setup();
@@ -493,6 +517,72 @@ describe('deleting a registration (Req 4.3, 12.4)', () => {
   });
 });
 
+describe('bulk status changes (roadmap 2.4)', () => {
+  it('sets the status of the marked registrations and keeps failed ones marked', async () => {
+    const user = userEvent.setup();
+    const { handlers } = setup();
+    const calls: FakeRequest[] = [];
+    handlers['PUT /api/events/e1/registrations/r1/participation-status'] = (request) => {
+      calls.push(request);
+      return { body: { registrationId: 'r1', participationStatus: 'DNS' } };
+    };
+    handlers['PUT /api/events/e1/registrations/r3/participation-status'] = failure(
+      500,
+      'internal_error',
+    );
+    renderAdmin(ROUTE, handlers);
+    await names();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Anmeldung von Anna Müller auswählen' }));
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Anmeldung von Carla Zander auswählen' }),
+    );
+    expect(screen.getByText('2 Anmeldungen ausgewählt')).toBeTruthy();
+
+    // The status select starts at DNS; apply it to both marked rows.
+    await user.click(screen.getByRole('button', { name: 'Status übernehmen' }));
+    await waitFor(() => {
+      expect(calls).toHaveLength(1);
+    });
+    expect(calls[0]?.body).toEqual({ participationStatus: 'DNS' });
+    expect(await screen.findByText(/1 Anmeldung konnte nicht geändert werden/)).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('checkbox', {
+          name: 'Anmeldung von Carla Zander auswählen',
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(
+      (
+        screen.getByRole('checkbox', {
+          name: 'Anmeldung von Anna Müller auswählen',
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(false);
+  });
+
+  it('marks all rows of the page at once and can clear them', async () => {
+    const user = userEvent.setup();
+    const { handlers } = setup();
+    renderAdmin(ROUTE, handlers);
+    await names();
+    await user.click(screen.getByRole('button', { name: 'Alle auf dieser Seite auswählen' }));
+    expect(screen.getByText('3 Anmeldungen ausgewählt')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Auswahl aufheben' }));
+    expect(screen.getByText('0 Anmeldungen ausgewählt')).toBeTruthy();
+  });
+
+  it('has no accessibility violations with a selection', async () => {
+    const user = userEvent.setup();
+    const { handlers } = setup();
+    renderAdmin(ROUTE, handlers);
+    await names();
+    await user.click(screen.getByRole('checkbox', { name: 'Anmeldung von Anna Müller auswählen' }));
+    await expectNoA11yViolations(document.body);
+  });
+});
+
 describe('CSV import and export (Req 4.5, 4.6)', () => {
   const report = {
     total: 4,
@@ -504,10 +594,10 @@ describe('CSV import and export (Req 4.5, 4.6)', () => {
   };
 
   async function upload(user: ReturnType<typeof userEvent.setup>, content = 'first_name\nAnna') {
-    await user.click(await screen.findByRole('button', { name: 'CSV importieren' }));
-    const form = within(await dialog('Anmeldungen aus CSV importieren'));
+    await user.click(await screen.findByRole('button', { name: 'CSV oder Excel importieren' }));
+    const form = within(await dialog('Anmeldungen aus CSV oder Excel importieren'));
     const file = new File([content], 'anmeldungen.csv', { type: 'text/csv' });
-    await user.upload(form.getByLabelText('CSV-Datei'), file);
+    await user.upload(form.getByLabelText('CSV- oder Excel-Datei'), file);
     await user.click(form.getByRole('button', { name: 'Importieren' }));
     return { form, file };
   }
@@ -521,7 +611,8 @@ describe('CSV import and export (Req 4.5, 4.6)', () => {
     const { form, file } = await upload(user);
 
     expect(await form.findByText(/2 von 4 Zeilen wurden importiert\./)).toBeTruthy();
-    expect(send).toHaveBeenCalledWith('e1', file);
+    // The header was read in the browser and guessed as the mapping.
+    expect(send).toHaveBeenCalledWith('e1', file, { first_name: 'first_name' });
     expect(calls.some((call) => call.path.endsWith('/import'))).toBe(true);
     expect(form.getByText(/2 Zeilen wurden abgelehnt\./)).toBeTruthy();
 
@@ -585,10 +676,10 @@ describe('CSV import and export (Req 4.5, 4.6)', () => {
     const user = userEvent.setup();
     const { handlers } = setup();
     const { calls } = renderAdmin(ROUTE, handlers);
-    await user.click(await screen.findByRole('button', { name: 'CSV importieren' }));
-    const form = within(await dialog('Anmeldungen aus CSV importieren'));
+    await user.click(await screen.findByRole('button', { name: 'CSV oder Excel importieren' }));
+    const form = within(await dialog('Anmeldungen aus CSV oder Excel importieren'));
     await user.click(form.getByRole('button', { name: 'Importieren' }));
-    expect(await form.findByText('Bitte wählen Sie eine CSV-Datei aus.')).toBeTruthy();
+    expect(await form.findByText('Bitte wählen Sie eine Datei aus.')).toBeTruthy();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
   });
 

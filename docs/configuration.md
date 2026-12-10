@@ -12,7 +12,9 @@ Whitespace around a value is removed, and an empty value counts as not set.
 
 With Docker Compose, put the variables in a `.env` file next to `docker-compose.yml` (start from
 `.env.example`). The compose file passes these variables on to the container: `PUBLIC_URL`,
-`TRUST_PROXY`, `LOG_LEVEL`, `SESSION_TIMEOUT_MINUTES`, `DATABASE_URL` and the `SMTP_*` variables.
+`TRUST_PROXY`, `LOG_LEVEL`, `SESSION_TIMEOUT_MINUTES`, `DEMO_MODE`, `BACKUP_GENERATIONS`,
+`RATE_LIMIT_STORE`, `DATABASE_URL` and the
+`SMTP_*` variables.
 Compose also reads a few variables for itself and does not pass them on: `OPEN_TIMING_PORT`
 (host port), `OPEN_TIMING_IMAGE` and the `POSTGRES_*` values of the optional PostgreSQL service.
 
@@ -45,6 +47,13 @@ Boolean values accept `true`, `1`, `yes`, `false`, `0` and `no`, in any letter c
 The database schema is migrated automatically on start. See
 [backup-restore.md](backup-restore.md) for backups.
 
+## Backups and rate limits
+
+| Variable             | Type                   | Default  | Meaning                                                                                                                                                                                                                             |
+| -------------------- | ---------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BACKUP_GENERATIONS` | integer, 0 to 100      | `5`      | Before a migration changes the schema, the server writes a backup to `DATA_DIR/backups` and keeps this many generations (oldest removed). `0` turns automatic backups off. The backups are listed and downloadable at `/admin/ops`. |
+| `RATE_LIMIT_STORE`   | `memory` or `database` | `memory` | Where the counters of failed logins, registration submissions and results access passwords live. `memory` resets them on restart. `database` stores them in the database, so a lockout survives a restart.                          |
+
 ## Email (optional)
 
 Email is used for password reset links and for registration confirmations of events that enable
@@ -59,6 +68,21 @@ to its log instead.
 | `SMTP_SECURE`   | boolean             | `false` | `true` uses TLS from the start of the connection (typically port 465). `false` uses plain connection, upgraded with STARTTLS when the server offers it (typically port 587). |
 | `SMTP_USER`     | string              | not set | User name for SMTP authentication. Must be set together with `SMTP_PASSWORD`.                                                                                                |
 | `SMTP_PASSWORD` | string              | not set | Password for SMTP authentication. Must be set together with `SMTP_USER`. Never commit it.                                                                                    |
+
+## Demo mode
+
+Turns the instance into a shared sandbox, for example for a public demo server. On start it
+seeds two demo accounts and a sample event with age groups, registrations, a start list, time
+records and published results. The page `/demo` offers one-click sign-in as a demo account and a
+reset that deletes every row of the database and seeds it again.
+
+| Variable    | Type    | Default | Meaning                                                           |
+| ----------- | ------- | ------- | ----------------------------------------------------------------- |
+| `DEMO_MODE` | boolean | `false` | Enables the demo sandbox with sample data and a reset at `/demo`. |
+
+> **Warning:** a demo instance is public and disposable. The reset wipes all data, and every
+> visitor can sign in and change things. Never enable `DEMO_MODE` on an instance that holds real
+> events or accounts.
 
 ## Example
 

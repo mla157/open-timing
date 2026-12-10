@@ -44,6 +44,7 @@ const eventArb: fc.Arbitrary<Event> = fc
       maxRecordsPerNumber: nonNegative,
       syncThresholdMs: nonNegative,
       transponderIntervalMs: nonNegative,
+      transponderCodeLength: fc.integer({ min: 1, max: 100 }),
       certificatesEnabled: fc.boolean(),
       certificateTemplate: text,
       resultsPublished: fc.boolean(),

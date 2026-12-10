@@ -11,8 +11,10 @@ import type {
   AssignmentStatus,
   Event,
   EventGrant,
+  EventTemplate,
   Registration,
   Result,
+  Series,
   Station,
   TimeRecord,
   User,
@@ -216,6 +218,30 @@ export interface AuditRow {
   changedAt: number;
 }
 
+/** Filters of the audit log listing; every one narrows the entries. */
+export interface AuditListOptions {
+  limit?: number;
+  offset?: number;
+  entity?: string;
+  action?: string;
+  userId?: string;
+  /** Entries at or after this time (epoch ms). */
+  from?: number;
+  /** Entries at or before this time (epoch ms). */
+  to?: number;
+  /** Free text, matched case-insensitively against action, entity id and the JSON values. */
+  q?: string;
+}
+
+/** A persisted attempt counter of one limiter key (Req 10.5). */
+export interface RateLimitRow {
+  key: string;
+  /** Timestamps (epoch ms) of the failures still inside the window. */
+  failures: number[];
+  lockedUntil?: number;
+  updatedAt: number;
+}
+
 export interface Repositories {
   users: {
     insert(user: UserRow): Promise<void>;
@@ -257,6 +283,8 @@ export interface Repositories {
     revoke(userId: string, eventId: string): Promise<boolean>;
     listForUser(userId: string): Promise<EventGrantRow[]>;
     listForEvent(eventId: string): Promise<EventGrantRow[]>;
+    /** Every grant with the event name, for the role overview (administrators). */
+    listAll(): Promise<(EventGrantRow & { eventName: string })[]>;
   };
   ageGroups: {
     insert(ageGroup: AgeGroup): Promise<void>;
@@ -301,11 +329,42 @@ export interface Repositories {
     find(eventId: string): Promise<CertificateImageRow | undefined>;
     delete(eventId: string): Promise<boolean>;
   };
+  series: {
+    insert(series: Series): Promise<void>;
+    findById(id: string): Promise<Series | undefined>;
+    /** By name. */
+    list(): Promise<Series[]>;
+    update(id: string, patch: Patch<Series>): Promise<boolean>;
+    delete(id: string): Promise<boolean>;
+  };
+  seriesEvents: {
+    /** Idempotent. */
+    add(seriesId: string, eventId: string): Promise<void>;
+    remove(seriesId: string, eventId: string): Promise<boolean>;
+    /** Event ids of the series, sorted by id. */
+    listEventIds(seriesId: string): Promise<string[]>;
+    /** Series ids that contain the event. */
+    listSeriesIds(eventId: string): Promise<string[]>;
+  };
   audit: {
     append(entry: AuditRow): Promise<void>;
     listFor(entity: string, entityId: string): Promise<AuditRow[]>;
-    /** Newest first. */
-    list(options?: { limit?: number; offset?: number }): Promise<AuditRow[]>;
+    /** Newest first, with optional filters. */
+    list(options?: AuditListOptions): Promise<AuditRow[]>;
+  };
+  rateLimits: {
+    list(): Promise<RateLimitRow[]>;
+    upsert(entry: RateLimitRow): Promise<void>;
+    delete(key: string): Promise<void>;
+    /** Removes entries last changed before `before` whose lockout ended before `now`. */
+    deleteStale(before: number, now: number): Promise<number>;
+  };
+  eventTemplates: {
+    insert(template: EventTemplate): Promise<void>;
+    findById(id: string): Promise<EventTemplate | undefined>;
+    /** Oldest first. */
+    listByOwner(ownerId: string): Promise<EventTemplate[]>;
+    delete(id: string): Promise<boolean>;
   };
 }
 
@@ -323,6 +382,10 @@ export function createRepositories(q: Queryable): Repositories {
     results: new Table<ResultRow>(schema.results),
     audit: new Table<AuditRow>(schema.auditEntries),
     images: new Table<CertificateImageRow>(schema.certificateImages),
+    series: new Table<Series>(schema.series),
+    seriesEvents: new Table<{ seriesId: string; eventId: string }>(schema.seriesEvents),
+    rateLimits: new Table<RateLimitRow>(schema.rateLimitEntries),
+    eventTemplates: new Table<EventTemplate>(schema.eventTemplates),
   };
   const ins = async <R extends object>(table: Table<R>, row: R): Promise<void> => {
     await table.insert(q, row);
@@ -382,6 +445,14 @@ export function createRepositories(q: Queryable): Repositories {
       listForUser: (userId) => t.grants.select(q, { userId }, { orderBy: 'granted_at, event_id' }),
       listForEvent: (eventId) =>
         t.grants.select(q, { eventId }, { orderBy: 'granted_at, user_id' }),
+      listAll: () =>
+        q.all<EventGrantRow & { eventName: string }>(
+          `SELECT g.user_id AS "userId", g.event_id AS "eventId", g.granted_at AS "grantedAt",
+                  e.name AS "eventName"
+             FROM event_grants g
+             JOIN events e ON e.id = g.event_id
+            ORDER BY e.name, e.id, g.user_id`,
+        ),
     },
     ageGroups: {
       insert: (a) => ins(t.ageGroups, a),
@@ -436,20 +507,83 @@ export function createRepositories(q: Queryable): Repositories {
       find: (eventId) => t.images.first(q, { eventId }),
       delete: async (eventId) => (await t.images.delete(q, { eventId })) > 0,
     },
+    series: {
+      insert: (s) => ins(t.series, s),
+      findById: (id) => t.series.first(q, { id }),
+      list: () => t.series.select(q, {}, { orderBy: 'name, id' }),
+      update: async (id, patch) => (await t.series.update(q, { id }, patch)) > 0,
+      delete: async (id) => (await t.series.delete(q, { id })) > 0,
+    },
+    seriesEvents: {
+      add: async (seriesId, eventId) => {
+        await t.seriesEvents.insert(q, { seriesId, eventId }, { ignoreConflict: true });
+      },
+      remove: async (seriesId, eventId) =>
+        (await t.seriesEvents.delete(q, { seriesId, eventId })) > 0,
+      listEventIds: async (seriesId) =>
+        (await t.seriesEvents.select(q, { seriesId }, { orderBy: 'event_id' })).map(
+          (r) => r.eventId,
+        ),
+      listSeriesIds: async (eventId) =>
+        (await t.seriesEvents.select(q, { eventId })).map((r) => r.seriesId),
+    },
     audit: {
       append: (e) => ins(t.audit, e),
       listFor: (entity, entityId) =>
         t.audit.select(q, { entity, entityId }, { orderBy: 'changed_at, id' }),
-      list: (options = {}) =>
-        t.audit.select(
-          q,
-          {},
-          {
-            orderBy: 'changed_at DESC, id DESC',
-            limit: options.limit ?? 100,
-            offset: options.offset ?? 0,
-          },
+      list: async (options = {}) => {
+        const conditions: string[] = [];
+        const params: SqlParam[] = [];
+        const equals = (column: string, value: string | undefined): void => {
+          if (value === undefined) return;
+          conditions.push(`${column} = ?`);
+          params.push(value);
+        };
+        equals('entity', options.entity);
+        equals('action', options.action);
+        equals('user_id', options.userId);
+        if (options.from !== undefined) {
+          conditions.push('changed_at >= ?');
+          params.push(options.from);
+        }
+        if (options.to !== undefined) {
+          conditions.push('changed_at <= ?');
+          params.push(options.to);
+        }
+        if (options.q !== undefined && options.q !== '') {
+          // `%`, `_` and the escape character itself are literal parts of the search text.
+          const like = `%${options.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+          conditions.push(
+            "(LOWER(action) LIKE LOWER(?) ESCAPE '\\' OR LOWER(entity_id) LIKE LOWER(?) ESCAPE '\\' OR LOWER(COALESCE(details, '')) LIKE LOWER(?) ESCAPE '\\' OR LOWER(COALESCE(previous_value, '')) LIKE LOWER(?) ESCAPE '\\')",
+          );
+          params.push(like, like, like, like);
+        }
+        const where = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : '';
+        const rows = await q.all(
+          `SELECT * FROM audit_entries${where} ORDER BY changed_at DESC, id DESC LIMIT ? OFFSET ?`,
+          [...params, options.limit ?? 100, options.offset ?? 0],
+        );
+        return rows.map((row) => t.audit.mapRow(row));
+      },
+    },
+    rateLimits: {
+      list: () => t.rateLimits.select(q, {}, { orderBy: 'updated_at, key' }),
+      upsert: (entry) => t.rateLimits.upsert(q, entry),
+      delete: async (key) => {
+        await t.rateLimits.delete(q, { key });
+      },
+      deleteStale: (before, now) =>
+        q.run(
+          'DELETE FROM rate_limit_entries WHERE updated_at < ? AND (locked_until IS NULL OR locked_until < ?)',
+          [before, now],
         ),
+    },
+    eventTemplates: {
+      insert: (template) => ins(t.eventTemplates, template),
+      findById: (id) => t.eventTemplates.first(q, { id }),
+      listByOwner: (ownerId) =>
+        t.eventTemplates.select(q, { ownerId }, { orderBy: 'created_at, id' }),
+      delete: async (id) => (await t.eventTemplates.delete(q, { id })) > 0,
     },
   };
 }

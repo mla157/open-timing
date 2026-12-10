@@ -41,6 +41,8 @@ export interface DialogProps {
   initialFocusRef?: RefObject<HTMLElement | null>;
   /** Set to false for a decision that must not be dismissed by a stray click. */
   closeOnBackdrop?: boolean;
+  /** Slide in from the side as a full-height drawer instead of a centred dialog. */
+  drawer?: boolean;
 }
 
 /**
@@ -60,6 +62,7 @@ function DialogContent({
   footer,
   initialFocusRef,
   closeOnBackdrop = true,
+  drawer = false,
 }: DialogProps) {
   const t = useT();
   const titleId = useId();
@@ -128,13 +131,13 @@ function DialogContent({
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       ref={overlayRef}
-      className="dialog-overlay"
+      className={drawer ? 'dialog-overlay dialog-overlay--drawer' : 'dialog-overlay'}
       onClick={onBackdropClick}
       onKeyDown={onKeyDown}
     >
       <div
         ref={dialogRef}
-        className="dialog"
+        className={drawer ? 'dialog dialog--drawer' : 'dialog'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

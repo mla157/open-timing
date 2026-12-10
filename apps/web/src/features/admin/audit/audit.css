@@ -3,3 +3,31 @@
   max-width: 32rem;
   overflow-wrap: anywhere;
 }
+
+.admin-audit__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.admin-audit__facts dt {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.admin-audit__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-audit__json {
+  margin: 0;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-size: var(--font-size-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -5,6 +5,8 @@ import {
   importEventJson,
   parseRegistrationCsv,
   printRegistrationCsv,
+  REGISTRATION_CSV_COLUMNS,
+  type RegistrationCsvMapping,
   type RegistrationCsvRow,
 } from '@open-timing/domain';
 import type { AgeGroup, AuditEntry, Event, Station } from '@open-timing/shared';
@@ -26,6 +28,7 @@ import {
 import { recalculateEventResults, recalculateResults } from '../events/results-service.js';
 import { toEventView } from '../events/service.js';
 import { HttpError, badRequest, errorResponseSchema } from '../http/errors.js';
+import { XLSX_CONTENT_TYPE, readExcelRows, rowsToCsv, writeExcelRows } from '../excel.js';
 import { eventParams, eventSchema } from './schemas.js';
 
 const CSV_BODY_LIMIT = 5 * 1024 * 1024;
@@ -54,6 +57,22 @@ function toCsvRow(r: RegistrationRow): RegistrationCsvRow {
   };
 }
 
+/** The registration as the text cells of the CSV columns (Excel export). */
+function toExcelRow(r: RegistrationRow): string[] {
+  const values: Record<(typeof REGISTRATION_CSV_COLUMNS)[number], string> = {
+    first_name: r.firstName,
+    last_name: r.lastName,
+    birth_date: r.birthDate,
+    gender: r.gender,
+    contact: r.contact,
+    start_number: r.startNumber?.toString() ?? '',
+    start_time: r.startTime?.toString() ?? '',
+    transponder_code: r.transponderCode ?? '',
+    participation_status: r.participationStatus,
+  };
+  return REGISTRATION_CSV_COLUMNS.map((column) => values[column]);
+}
+
 function invalidDocument(errors: readonly string[]): HttpError {
   return new HttpError(
     400,
@@ -77,10 +96,17 @@ export function registerImportExportRoutes(app: FastifyInstance, ctx: AppContext
       },
     );
   }
+  app.addContentTypeParser(
+    XLSX_CONTENT_TYPE,
+    { parseAs: 'buffer', bodyLimit: CSV_BODY_LIMIT },
+    (_req, body, done) => {
+      done(null, body);
+    },
+  );
 
   // --- registration CSV ------------------------------------------------------------------
 
-  app.post<{ Params: { eventId: string }; Body: Buffer }>(
+  app.post<{ Params: { eventId: string }; Querystring: { mapping?: string }; Body: Buffer }>(
     '/api/events/:eventId/registrations/import',
     {
       preHandler: manage,
@@ -88,9 +114,16 @@ export function registerImportExportRoutes(app: FastifyInstance, ctx: AppContext
       schema: {
         tags: ['import/export'],
         summary:
-          'Import registrations from a CSV file (Content-Type: text/csv). Valid rows are created; the report lists each rejected row with its reason. A malformed file (encoding, headers) is rejected as a whole.',
+          'Import registrations from a CSV or Excel (.xlsx) file (Content-Type: text/csv or the xlsx type). Valid rows are created; the report lists each rejected row with its reason. A malformed file (encoding, headers) is rejected as a whole. `mapping` is a JSON object from registration column to file column (see the import dialog); unmapped file columns are ignored.',
         params: eventParams,
-        consumes: ['text/csv'],
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            mapping: { type: 'string', maxLength: 2000 },
+          },
+        },
+        consumes: ['text/csv', XLSX_CONTENT_TYPE],
         response: {
           200: {
             type: 'object',
@@ -119,9 +152,30 @@ export function registerImportExportRoutes(app: FastifyInstance, ctx: AppContext
     async (request) => {
       const event = await loadManagedEvent(ctx, request.auth, request.params.eventId);
       if (!Buffer.isBuffer(request.body)) {
-        throw badRequest('invalid_csv', 'Send the CSV file with Content-Type: text/csv.');
+        throw badRequest(
+          'invalid_csv',
+          'Send the file with Content-Type: text/csv or the Excel content type.',
+        );
       }
-      const parsed = parseRegistrationCsv(new Uint8Array(request.body));
+      let mapping: RegistrationCsvMapping | undefined;
+      if (request.query.mapping !== undefined) {
+        let value: unknown;
+        try {
+          value = JSON.parse(request.query.mapping);
+        } catch {
+          throw badRequest('invalid_mapping', 'The mapping is not valid JSON.');
+        }
+        if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+          throw badRequest('invalid_mapping', 'The mapping must be a JSON object.');
+        }
+        mapping = value as RegistrationCsvMapping;
+      }
+      // Excel files are read as rows and validated as the CSV text they represent.
+      const isExcel = request.headers['content-type']?.split(';')[0]?.trim() === XLSX_CONTENT_TYPE;
+      const csvBytes = isExcel
+        ? new TextEncoder().encode(rowsToCsv(await readExcelRows(request.body)))
+        : new Uint8Array(request.body);
+      const parsed = parseRegistrationCsv(csvBytes, { mapping });
       if (!parsed.ok) throw badRequest('invalid_csv', parsed.error);
 
       const rejected: RejectedRow[] = parsed.errors.map((e) => ({
@@ -193,6 +247,29 @@ export function registerImportExportRoutes(app: FastifyInstance, ctx: AppContext
         .type('text/csv; charset=utf-8')
         .header('Content-Disposition', `attachment; filename="registrations-${event.id}.csv"`)
         .send(printRegistrationCsv(rows.map(toCsvRow)));
+    },
+  );
+
+  app.get<{ Params: { eventId: string } }>(
+    '/api/events/:eventId/registrations/export.xlsx',
+    {
+      preHandler: manage,
+      schema: {
+        tags: ['import/export'],
+        summary: 'Export all registrations as an Excel file with the columns of the CSV export',
+        params: eventParams,
+        produces: [XLSX_CONTENT_TYPE],
+        response: { 404: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const event = await loadManagedEvent(ctx, request.auth, request.params.eventId);
+      const rows = await repos.registrations.listByEvent(event.id);
+      const sheet = [[...REGISTRATION_CSV_COLUMNS], ...rows.map(toExcelRow)];
+      return reply
+        .type(XLSX_CONTENT_TYPE)
+        .header('Content-Disposition', `attachment; filename="registrations-${event.id}.xlsx"`)
+        .send(await writeExcelRows(sheet));
     },
   );
 

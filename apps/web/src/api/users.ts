@@ -2,11 +2,14 @@ import type { ApiClient } from './client';
 import type {
   AccountSession,
   AuditLogEntry,
+  AuditLogQuery,
   CreateUserInput,
   EventGrantEntry,
   PublicUser,
   UpdateAccountInput,
   UpdateUserInput,
+  UserGrantOverview,
+  UserImportReport,
 } from './types';
 
 /** User management, timekeeper grants and the audit log (Req 10.1, 10.7, 10.8, 12.7). */
@@ -43,13 +46,20 @@ export function usersApi(client: ApiClient) {
     /** Timekeepers with access to an event. */
     listGrants: async (eventId: string) =>
       (await client.json<{ grants: EventGrantEntry[] }>('GET', grants(eventId))).grants,
+    /** Every grant with its event name (administrator). */
+    grantsOverview: async () =>
+      (await client.json<{ grants: UserGrantOverview[] }>('GET', '/api/users/grants')).grants,
     grant: (eventId: string, userId: string) =>
       client.json<undefined>('PUT', grants(eventId, userId)),
     revoke: (eventId: string, userId: string) =>
       client.json<undefined>('DELETE', grants(eventId, userId)),
 
+    /** Creates the valid rows of a user CSV; existing addresses are skipped. */
+    importCsv: (csv: string) =>
+      client.json<UserImportReport>('POST', '/api/users/import', { body: { csv } }),
+
     /** Newest first. Administrator only. */
-    auditLog: async (page: { limit?: number; offset?: number } = {}) =>
+    auditLog: async (page: AuditLogQuery = {}) =>
       (await client.json<{ entries: AuditLogEntry[] }>('GET', '/api/audit-log', { query: page }))
         .entries,
   };

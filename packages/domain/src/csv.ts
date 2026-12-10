@@ -1,5 +1,5 @@
-import { GENDERS, PARTICIPATION_STATUSES } from '@open-timing/shared';
-import type { Gender, IsoDate, Ms, ParticipationStatus } from '@open-timing/shared';
+import { GENDERS, PARTICIPATION_STATUSES, ROLES } from '@open-timing/shared';
+import type { Gender, IsoDate, Ms, ParticipationStatus, Role } from '@open-timing/shared';
 
 /**
  * Registration CSV column specification (Req 15.1, 15.2, 17.16).
@@ -72,6 +72,82 @@ export interface CsvRowError {
 
 export type RegistrationCsvParseResult =
   { ok: true; rows: RegistrationCsvRow[]; errors: CsvRowError[] } | { ok: false; error: string };
+
+/**
+ * How the columns of a foreign CSV file map to the registration columns: the registration
+ * column as the key, the header name in the file as the value (roadmap 5.2). Headers that the
+ * mapping does not name are ignored, so a club database export can carry extra columns.
+ */
+export type RegistrationCsvMapping = Partial<Record<RegistrationCsvColumn, string>>;
+
+export interface RegistrationCsvOptions {
+  /** Renames file columns before parsing. Without it the file must use the documented headers. */
+  mapping?: RegistrationCsvMapping | undefined;
+}
+
+/** The header names of a CSV file, for the mapping UI. */
+export type CsvHeaderResult = { ok: true; columns: string[] } | { ok: false; error: string };
+
+/** Reads the header row of a CSV file without validating the columns. */
+export function readRegistrationCsvHeader(input: string | Uint8Array): CsvHeaderResult {
+  const text = decode(input);
+  if (text === undefined)
+    return { ok: false, error: 'Invalid encoding: the file is not valid UTF-8' };
+  const records = parseRecords(text);
+  if (typeof records === 'string') return { ok: false, error: `Malformed CSV: ${records}` };
+  const header = records.filter((r) => !(r.fields.length === 1 && r.fields[0] === ''))[0];
+  if (!header) return { ok: false, error: 'The file is empty: a header row is required' };
+  return { ok: true, columns: header.fields };
+}
+
+/** Normalizes a header for comparison: lower case, words joined by an underscore. */
+function normalizeHeader(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+/** Common names of each registration column, after normalization. */
+const COLUMN_ALIASES: Record<RegistrationCsvColumn, readonly string[]> = {
+  first_name: ['first_name', 'firstname', 'given_name', 'vorname'],
+  last_name: ['last_name', 'lastname', 'surname', 'family_name', 'nachname'],
+  birth_date: ['birth_date', 'birthdate', 'date_of_birth', 'dob', 'geburtsdatum', 'geburtstag'],
+  gender: ['gender', 'sex', 'geschlecht'],
+  contact: ['contact', 'email', 'e_mail', 'mail', 'phone', 'telephone', 'telefon', 'kontakt'],
+  start_number: ['start_number', 'startnumber', 'start_no', 'startnummer', 'bib', 'bib_number'],
+  start_time: ['start_time', 'starttime', 'startzeit'],
+  transponder_code: [
+    'transponder_code',
+    'transponder',
+    'transponder_id',
+    'chip',
+    'chip_code',
+    'chip_number',
+    'chipnummer',
+  ],
+  participation_status: ['participation_status', 'status', 'teilnahmestatus'],
+};
+
+/**
+ * Guesses a mapping from the header names of a file (roadmap 5.2): the documented name first,
+ * then common aliases and translations. A column without a match is left out.
+ */
+export function suggestRegistrationCsvMapping(columns: readonly string[]): RegistrationCsvMapping {
+  const normalized = columns.map((c) => ({ raw: c, key: normalizeHeader(c) }));
+  const used = new Set<string>();
+  const mapping: RegistrationCsvMapping = {};
+  for (const column of REGISTRATION_CSV_COLUMNS) {
+    const aliases = COLUMN_ALIASES[column];
+    const match = normalized.find((c) => !used.has(c.raw) && aliases.includes(c.key));
+    if (match !== undefined) {
+      mapping[column] = match.raw;
+      used.add(match.raw);
+    }
+  }
+  return mapping;
+}
 
 /** Minimal typing: the domain package compiles with lib ES2022 only (no DOM, no Node types). */
 declare const TextDecoder: new (
@@ -170,8 +246,14 @@ const INTEGER = /^-?\d+$/;
  * Parses a Registration CSV (Req 15.1, 15.3). Invalid encoding, an unknown or
  * duplicate header, or a missing required header rejects the whole file.
  * Invalid data rows are reported in `errors`; valid rows are still returned.
+ *
+ * With `options.mapping` the file may use other header names (roadmap 5.2): each mapped
+ * registration column is read from the named file column and unnamed columns are ignored.
  */
-export function parseRegistrationCsv(input: string | Uint8Array): RegistrationCsvParseResult {
+export function parseRegistrationCsv(
+  input: string | Uint8Array,
+  options: RegistrationCsvOptions = {},
+): RegistrationCsvParseResult {
   const text = decode(input);
   if (text === undefined)
     return { ok: false, error: 'Invalid encoding: the file is not valid UTF-8' };
@@ -183,16 +265,41 @@ export function parseRegistrationCsv(input: string | Uint8Array): RegistrationCs
 
   const known = new Set<string>(REGISTRATION_CSV_COLUMNS);
   const index = new Map<RegistrationCsvColumn, number>();
-  for (const [i, name] of header.fields.entries()) {
-    if (!known.has(name)) {
-      return {
-        ok: false,
-        error: `Unknown column header "${name}". Allowed: ${REGISTRATION_CSV_COLUMNS.join(', ')}`,
-      };
+  if (options.mapping === undefined) {
+    for (const [i, name] of header.fields.entries()) {
+      if (!known.has(name)) {
+        return {
+          ok: false,
+          error: `Unknown column header "${name}". Allowed: ${REGISTRATION_CSV_COLUMNS.join(', ')}`,
+        };
+      }
+      const column = name as RegistrationCsvColumn;
+      if (index.has(column)) return { ok: false, error: `Duplicate column header "${name}"` };
+      index.set(column, i);
     }
-    const column = name as RegistrationCsvColumn;
-    if (index.has(column)) return { ok: false, error: `Duplicate column header "${name}"` };
-    index.set(column, i);
+  } else {
+    const byHeader = new Map<string, RegistrationCsvColumn>();
+    for (const [target, source] of Object.entries(options.mapping)) {
+      if (!known.has(target)) {
+        return { ok: false, error: `Unknown registration column "${target}" in the mapping` };
+      }
+      if (typeof source !== 'string' || source === '') {
+        return { ok: false, error: `The mapping of "${target}" names no file column` };
+      }
+      if (byHeader.has(source)) {
+        return { ok: false, error: `The file column "${source}" is mapped twice` };
+      }
+      if (!header.fields.includes(source)) {
+        return { ok: false, error: `The mapped file column "${source}" is not in the file` };
+      }
+      byHeader.set(source, target as RegistrationCsvColumn);
+    }
+    for (const [i, name] of header.fields.entries()) {
+      const column = byHeader.get(name);
+      if (column === undefined) continue;
+      if (index.has(column)) return { ok: false, error: `Duplicate column header "${name}"` };
+      index.set(column, i);
+    }
   }
   const missing = REGISTRATION_CSV_REQUIRED_COLUMNS.filter((c) => !index.has(c));
   if (missing.length > 0)
@@ -299,4 +406,113 @@ export function printRegistrationCsv(rows: readonly RegistrationCsvRow[]): strin
     lines.push(REGISTRATION_CSV_COLUMNS.map((c) => quote(values[c])).join(','));
   }
   return lines.join('\r\n') + '\r\n';
+}
+
+// --- user import ---------------------------------------------------------------------------
+
+/**
+ * User CSV for bulk import (roadmap 4.4). Same format as the registration CSV (UTF-8, RFC 4180,
+ * comma separator, header row). Columns, in any order:
+ *
+ * | Column       | Required | Format                                                |
+ * |--------------|----------|-------------------------------------------------------|
+ * | email        | yes      | email address, unique (existing accounts are skipped) |
+ * | display_name | yes      | non-blank text, at most 100 characters                 |
+ * | roles        | yes      | role names separated by `;`, e.g. `organizer;timekeeper` |
+ */
+export const USER_CSV_COLUMNS = ['email', 'display_name', 'roles'] as const;
+export type UserCsvColumn = (typeof USER_CSV_COLUMNS)[number];
+
+export interface UserCsvRow {
+  email: string;
+  displayName: string;
+  roles: Role[];
+}
+
+export interface UserCsvRowError {
+  /** 1-based data row number (the header is row 0). */
+  row: number;
+  /** 1-based line number in the file where the record starts. */
+  line: number;
+  column?: UserCsvColumn;
+  message: string;
+}
+
+export type UserCsvParseResult =
+  { ok: true; rows: UserCsvRow[]; errors: UserCsvRowError[] } | { ok: false; error: string };
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ROLE_SEPARATOR = ';';
+
+/** Parses a user CSV for the bulk import. Invalid rows are reported, valid ones returned. */
+export function parseUserCsv(input: string | Uint8Array): UserCsvParseResult {
+  const text = decode(input);
+  if (text === undefined)
+    return { ok: false, error: 'Invalid encoding: the file is not valid UTF-8' };
+  const records = parseRecords(text);
+  if (typeof records === 'string') return { ok: false, error: `Malformed CSV: ${records}` };
+  const nonBlank = records.filter((r) => !(r.fields.length === 1 && r.fields[0] === ''));
+  const header = nonBlank[0];
+  if (!header) return { ok: false, error: 'The file is empty: a header row is required' };
+
+  const known = new Set<string>(USER_CSV_COLUMNS);
+  const index = new Map<UserCsvColumn, number>();
+  for (const [i, name] of header.fields.entries()) {
+    if (!known.has(name)) {
+      return {
+        ok: false,
+        error: `Unknown column header "${name}". Allowed: ${USER_CSV_COLUMNS.join(', ')}`,
+      };
+    }
+    const column = name as UserCsvColumn;
+    if (index.has(column)) return { ok: false, error: `Duplicate column header "${name}"` };
+    index.set(column, i);
+  }
+  const missing = USER_CSV_COLUMNS.filter((column) => !index.has(column));
+  if (missing.length > 0)
+    return { ok: false, error: `Missing required column(s): ${missing.join(', ')}` };
+
+  const rows: UserCsvRow[] = [];
+  const errors: UserCsvRowError[] = [];
+  for (const [n, record] of nonBlank.slice(1).entries()) {
+    const row = n + 1;
+    const fail = (column: UserCsvColumn | undefined, message: string): void => {
+      errors.push({ row, line: record.line, ...(column ? { column } : {}), message });
+    };
+    if (record.fields.length !== header.fields.length) {
+      fail(undefined, `Expected ${header.fields.length} fields but found ${record.fields.length}`);
+      continue;
+    }
+    const get = (column: UserCsvColumn): string => {
+      const i = index.get(column);
+      return i === undefined ? '' : (record.fields[i] ?? '').trim();
+    };
+    const before = errors.length;
+
+    const email = get('email');
+    if (email === '') fail('email', 'A value is required');
+    else if (!EMAIL.test(email)) fail('email', 'Must be a valid email address');
+
+    const displayName = get('display_name');
+    if (displayName === '') fail('display_name', 'A value is required');
+    else if (displayName.length > 100) fail('display_name', 'Must be at most 100 characters');
+
+    const roles = [
+      ...new Set(
+        get('roles')
+          .split(ROLE_SEPARATOR)
+          .map((r) => r.trim()),
+      ),
+    ].filter((r) => r !== '');
+    if (roles.length === 0) fail('roles', 'At least one role is required');
+    for (const role of roles) {
+      if (!(ROLES as readonly string[]).includes(role)) {
+        fail('roles', `Unknown role "${role}". Allowed: ${ROLES.join(', ')}`);
+      }
+    }
+
+    if (errors.length > before) continue;
+    rows.push({ email, displayName, roles: roles as Role[] });
+  }
+  return { ok: true, rows, errors };
 }

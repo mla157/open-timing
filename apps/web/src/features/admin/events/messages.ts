@@ -48,6 +48,18 @@ export const de = {
   create: {
     title: 'Neue Veranstaltung',
   },
+  template: {
+    heading: 'Vorlage verwenden',
+    text: 'Füllt das Formular mit den Einstellungen einer gespeicherten Vorlage. Die Altersklassen der Vorlage werden mit der Veranstaltung angelegt.',
+    label: 'Vorlage',
+    placeholder: 'Vorlage wählen',
+    apply: 'Anwenden',
+    delete: 'Vorlage löschen',
+    applied: 'Die Vorlage „{name}“ wurde übernommen. Name, Datum und Ort fehlen noch.',
+    deleteTitle: 'Vorlage „{name}“ löschen?',
+    deleteBody:
+      'Die Vorlage wird nur aus dieser Liste entfernt. Veranstaltungen, die daraus entstanden sind, bleiben unverändert.',
+  },
   form: {
     groupBasics: 'Grunddaten',
     groupRegistration: 'Anmeldung',
@@ -79,9 +91,16 @@ export const de = {
     maxRecordsPerNumber: 'Höchstzahl Zeiten je Startnummer und Art',
     maxRecordsPerNumberHint:
       'Leer lassen für 1 beim Einzelzeitfahren. Weitere Zeiten werden gespeichert und zur Prüfung markiert.',
+    transponderPreset: 'RFID-System (Vorlage)',
+    transponderPresetHint:
+      'Setzt Sperrzeit und Code-Länge für ein verbreitetes Chip-System. Beide Werte bleiben darunter änderbar.',
+    transponderPresetCustom: 'Eigene Werte',
     transponderIntervalMs: 'Transponder-Sperrzeit (Millisekunden)',
     transponderIntervalMsHint:
       'Mehrfachlesungen desselben Transponders innerhalb dieser Zeit zählen als eine. Leer lassen für keine Sperrzeit.',
+    transponderCodeLength: 'Transponder-Code-Länge (Zeichen)',
+    transponderCodeLengthHint:
+      'Erwartete Länge des Codes, den das Lesegerät sendet. Abweichende Lesungen werden zur Prüfung markiert. Leer lassen, wenn sie unbekannt ist.',
     syncThresholdMs: 'Schwelle für die Uhrensynchronisation (Millisekunden)',
     syncThresholdMsHint: 'Größere Abweichungen werden in der Zeitnahme gewarnt. Standard: 100.',
     create: 'Veranstaltung anlegen',
@@ -112,6 +131,7 @@ export const de = {
     registrationOpened: 'Die Anmeldung ist jetzt geöffnet.',
     registrationClosed: 'Die Anmeldung ist jetzt geschlossen.',
     formAddress: 'Adresse des Anmeldeformulars:',
+    eventAddress: 'Adresse der Veranstaltungsseite:',
     resultsAddress: 'Adresse der Ergebnisseite:',
     resultsNotPublished:
       'Die Ergebnisse sind noch nicht veröffentlicht. Die Adresse zeigt bis dahin „noch nicht veröffentlicht“.',
@@ -120,6 +140,14 @@ export const de = {
     exportText:
       'Die Datei enthält die Einstellungen, Altersklassen, Anmeldungen und Zeiten der Veranstaltung. Sie lässt sich als neue Veranstaltung wieder importieren.',
     exportJson: 'Als JSON exportieren',
+    templateHeading: 'Vorlage',
+    templateText:
+      'Speichert die Einstellungen und Altersklassen dieser Veranstaltung als Vorlage für neue Veranstaltungen.',
+    templateSave: 'Als Vorlage speichern',
+    templateTitle: 'Als Vorlage speichern',
+    templateName: 'Name der Vorlage',
+    templateNameHint: 'Unter diesem Namen erscheint sie beim Anlegen einer Veranstaltung.',
+    templateSaved: 'Die Vorlage „{name}“ wurde gespeichert.',
     dangerHeading: 'Unwiderrufliche Aktionen',
     anonymizeText:
       'Die Anonymisierung ersetzt Namen und Kontaktdaten aller Anmeldungen. Die Ergebnisse bleiben erhalten.',
@@ -194,6 +222,18 @@ export const en: Translation<typeof de> = {
   create: {
     title: 'New event',
   },
+  template: {
+    heading: 'Use a template',
+    text: 'Fills the form with the settings of a saved template. The age groups of the template are created with the event.',
+    label: 'Template',
+    placeholder: 'Choose a template',
+    apply: 'Apply',
+    delete: 'Delete template',
+    applied: 'The template “{name}” was applied. Name, date and place are still missing.',
+    deleteTitle: 'Delete template “{name}”?',
+    deleteBody:
+      'The template is only removed from this list. Events created from it stay unchanged.',
+  },
   form: {
     groupBasics: 'Basic data',
     groupRegistration: 'Registration',
@@ -225,9 +265,16 @@ export const en: Translation<typeof de> = {
     maxRecordsPerNumber: 'Maximum times per start number and type',
     maxRecordsPerNumberHint:
       'Leave empty for 1 in an individual time trial. Further times are stored and flagged for review.',
+    transponderPreset: 'RFID system (preset)',
+    transponderPresetHint:
+      'Sets the lockout and the code length for a common chip system. Both values stay editable below.',
+    transponderPresetCustom: 'Custom values',
     transponderIntervalMs: 'Transponder lockout (milliseconds)',
     transponderIntervalMsHint:
       'Repeated reads of the same transponder within this time count as one. Leave empty for no lockout.',
+    transponderCodeLength: 'Transponder code length (characters)',
+    transponderCodeLengthHint:
+      'Expected length of the code the reader sends. Reads with another length are flagged for review. Leave empty when unknown.',
     syncThresholdMs: 'Clock synchronization threshold (milliseconds)',
     syncThresholdMsHint: 'Larger deviations are warned about in timekeeping. Default: 100.',
     create: 'Create event',
@@ -257,6 +304,7 @@ export const en: Translation<typeof de> = {
     registrationOpened: 'Registration is now open.',
     registrationClosed: 'Registration is now closed.',
     formAddress: 'Address of the registration form:',
+    eventAddress: 'Address of the event page:',
     resultsAddress: 'Address of the results page:',
     resultsNotPublished:
       'The results are not published yet. Until then the address says "not yet published".',
@@ -265,6 +313,13 @@ export const en: Translation<typeof de> = {
     exportText:
       'The file contains the settings, age groups, registrations and times of the event. It can be imported again as a new event.',
     exportJson: 'Export as JSON',
+    templateHeading: 'Template',
+    templateText: 'Saves the settings and age groups of this event as a template for new events.',
+    templateSave: 'Save as template',
+    templateTitle: 'Save as template',
+    templateName: 'Template name',
+    templateNameHint: 'It appears under this name when you create an event.',
+    templateSaved: 'The template “{name}” was saved.',
     dangerHeading: 'Irreversible actions',
     anonymizeText:
       'Anonymization replaces names and contact data of all registrations. The results are kept.',

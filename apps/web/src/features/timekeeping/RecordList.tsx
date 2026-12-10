@@ -3,6 +3,7 @@ import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
 import { Loading } from '../../components/Loading';
 import { describeError, useI18n, type Translate } from '../../i18n';
+import type { StartSuggestion } from './auto-assign';
 import { formatTimeOfDay } from './clock';
 import { participantName, recordOrdinal, type DisplayRecord } from './display-records';
 import type { FeedStatus } from './use-record-feed';
@@ -36,6 +37,13 @@ export interface RecordListProps {
   maxRecordsPerNumber: number;
   onRetry(): void;
   onAssign(record: DisplayRecord): void;
+  onCorrect(record: DisplayRecord): void;
+  /** The probable owner of an unassigned start record, by `recordIdentifier` (roadmap 2.1). */
+  suggestions?: ReadonlyMap<string, StartSuggestion> | undefined;
+  /** Confirms a suggestion with one tap; the assignment then goes straight to the server. */
+  onConfirmSuggestion?: ((record: DisplayRecord, suggestion: StartSuggestion) => void) | undefined;
+  /** The record whose assignment is running; its buttons are disabled meanwhile. */
+  busyRecordIdentifier?: string | undefined;
 }
 
 function Badge({ children }: { children: ReactNode }) {
@@ -54,6 +62,10 @@ export function RecordList({
   maxRecordsPerNumber,
   onRetry,
   onAssign,
+  onCorrect,
+  suggestions,
+  onConfirmSuggestion,
+  busyRecordIdentifier,
 }: RecordListProps) {
   const { t, format } = useI18n();
   const shown = records.slice(0, MAX_SHOWN_RECORDS);
@@ -87,6 +99,7 @@ export function RecordList({
             // Why a record is flagged: the n-th time for a number beyond the maximum, or a
             // generic hint when the device cannot tell (unassigned, corrected by an organizer).
             const ordinal = record.flaggedForReview ? recordOrdinal(record, records) : undefined;
+            const suggestion = suggestions?.get(record.recordIdentifier);
             const reason =
               ordinal !== undefined && ordinal > maxRecordsPerNumber
                 ? t('timekeeping.records.flaggedReasonCount', {
@@ -122,16 +135,50 @@ export function RecordList({
                   <p className="timekeeping-records__reason">{reason}</p>
                 ) : null}
                 {record.unassigned && record.id !== undefined ? (
+                  <>
+                    {suggestion === undefined ? null : (
+                      <div className="timekeeping-records__suggestion">
+                        <p>
+                          {t('timekeeping.records.suggestion', {
+                            number: suggestion.participant.startNumber ?? 0,
+                            name: participantName(suggestion.participant),
+                            time: formatTimeOfDay(format, suggestion.startTime, 0),
+                          })}
+                        </p>
+                        <Button
+                          variant="secondary"
+                          disabled={busyRecordIdentifier === record.recordIdentifier}
+                          aria-label={t('timekeeping.records.suggestionNamed', { time })}
+                          onClick={() => {
+                            onConfirmSuggestion?.(record, suggestion);
+                          }}
+                        >
+                          {t('timekeeping.records.suggestionConfirm')}
+                        </Button>
+                      </div>
+                    )}
+                    <Button
+                      variant="secondary"
+                      aria-label={t('timekeeping.records.assignNamed', { time })}
+                      onClick={() => {
+                        onAssign(record);
+                      }}
+                    >
+                      {t('timekeeping.records.assign')}
+                    </Button>
+                  </>
+                ) : null}
+                {record.id === undefined ? null : (
                   <Button
                     variant="secondary"
-                    aria-label={t('timekeeping.records.assignNamed', { time })}
+                    aria-label={t('timekeeping.records.correctNamed', { time })}
                     onClick={() => {
-                      onAssign(record);
+                      onCorrect(record);
                     }}
                   >
-                    {t('timekeeping.records.assign')}
+                    {t('timekeeping.records.correct')}
                   </Button>
-                ) : null}
+                )}
               </li>
             );
           })}

@@ -20,6 +20,8 @@ export interface RecordControlsProps {
   onRecordButton(type: RecordType): void;
   disabled: boolean;
   inputRef: Ref<HTMLInputElement>;
+  /** Expected length of a transponder code: the input stops there (roadmap 5.3). */
+  transponderCodeLength?: number | undefined;
 }
 
 /** What the typed start number or transponder code stands for (Req 16.1, 16.2, 16.4, 16.5). */
@@ -97,6 +99,7 @@ export function RecordControls({
   onRecordButton,
   disabled,
   inputRef,
+  transponderCodeLength,
 }: RecordControlsProps) {
   const { t } = useI18n();
   const groupName = useId();
@@ -172,6 +175,7 @@ export function RecordControls({
             onTextChange(event.target.value);
           }}
           inputMode={transponder ? 'text' : 'numeric'}
+          maxLength={transponder ? transponderCodeLength : undefined}
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"

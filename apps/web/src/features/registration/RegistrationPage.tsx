@@ -5,12 +5,12 @@ import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
 import { Loading } from '../../components/Loading';
 import { usePageTitle } from '../../hooks/usePageTitle';
+import { usePublicEvent } from '../../hooks/use-public-event';
 import { describeError, useI18n } from '../../i18n';
 import { ClosedNotice } from './ClosedNotice';
 import { Confirmation } from './Confirmation';
 import { EventSummary } from './EventSummary';
 import { RegistrationForm } from './RegistrationForm';
-import { useRegistrationEvent } from './use-registration-event';
 import './registration.css';
 
 /**
@@ -26,7 +26,7 @@ export default function RegistrationPage() {
 function RegistrationView({ eventId }: { eventId: string }) {
   const { t } = useI18n();
   usePageTitle(t('registration.title'));
-  const { load, reload, markNotFound } = useRegistrationEvent(eventId);
+  const { load, reload, markNotFound } = usePublicEvent(eventId);
   /** Set when the server refuses a submission because registration closed in the meantime. */
   const [closedNow, setClosedNow] = useState<RegistrationClosedReason>();
   const [confirmed, setConfirmed] = useState<{ firstName: string }>();

@@ -7,6 +7,15 @@ export const de = {
   enableHint: 'Ist die Option aus, zeigt die Ergebnisseite keine Urkunden-Aktion.',
   enabled: 'Urkunden sind eingeschaltet.',
   disabled: 'Urkunden sind ausgeschaltet.',
+  layoutHeading: 'Format',
+  layout: 'Ausrichtung',
+  layoutHint:
+    'Hochformat eignet sich für Urkunden mit viel Text, Querformat für breite Urkunden. Logo und Hintergrundbild passen sich an.',
+  layouts: {
+    landscape: 'Querformat (A4)',
+    portrait: 'Hochformat (A4)',
+  },
+  layoutSaved: 'Das Format wurde gespeichert.',
   textHeading: 'Text der Urkunde',
   text: 'Text',
   textHint:
@@ -68,6 +77,15 @@ export const en: Translation<typeof de> = {
   enableHint: 'When this is off, the results page shows no certificate action.',
   enabled: 'Certificates are switched on.',
   disabled: 'Certificates are switched off.',
+  layoutHeading: 'Format',
+  layout: 'Orientation',
+  layoutHint:
+    'Portrait suits certificates with a lot of text, landscape wide ones. Logo and background image adapt.',
+  layouts: {
+    landscape: 'Landscape (A4)',
+    portrait: 'Portrait (A4)',
+  },
+  layoutSaved: 'The format was saved.',
   textHeading: 'Text of the certificate',
   text: 'Text',
   textHint:

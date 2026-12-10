@@ -30,6 +30,14 @@ function setup(initial: readonly PublicUser[] = [admin, olivia, tim]) {
   const state = { users: [...initial] };
   const handlers: Record<string, FakeHandler> = {
     'GET /api/users': () => ({ body: { users: state.users } }),
+    'GET /api/users/grants': {
+      body: {
+        grants: [
+          // Tim Zeit (u3) keeps times on the sample event.
+          { userId: 'u3', eventId: 'e1', eventName: 'Zeitfahren Testhausen', grantedAt: 0 },
+        ],
+      },
+    },
     'POST /api/users': (request: FakeRequest) => {
       const input = request.body as Pick<PublicUser, 'email' | 'displayName' | 'roles'>;
       const created = makeUser({ ...input, id: `u${state.users.length + 1}` });
@@ -395,5 +403,51 @@ describe('deactivate and reactivate (Req 10.7)', () => {
     expect(
       await screen.findByRole('button', { name: 'Benutzer Tim Zeit deaktivieren' }),
     ).toBeTruthy();
+  });
+});
+
+describe('bulk import and role overview (roadmap 4.4)', () => {
+  it('shows roles and timekeeper grants per user in the overview', async () => {
+    renderAdmin(ROUTE, setup().handlers, ADMIN);
+    const overview = await screen.findByRole('table', {
+      name: 'Rollen und Zugriffe je Benutzer',
+    });
+    const timRow = within(overview)
+      .getAllByRole('row')
+      .find((row) => within(row).queryByRole('rowheader', { name: 'Tim Zeit' }) !== null);
+    expect(timRow).toBeDefined();
+    expect(within(timRow as HTMLElement).getByText('Zeitfahren Testhausen')).toBeTruthy();
+  });
+
+  it('imports a CSV and shows the report', async () => {
+    const user = userEvent.setup();
+    const { handlers } = setup();
+    let sent: unknown;
+    handlers['POST /api/users/import'] = (request: FakeRequest) => {
+      sent = request.body;
+      return {
+        body: {
+          total: 2,
+          created: 1,
+          skipped: 1,
+          rejected: [{ row: 2, line: 3, column: 'roles', message: 'Unknown role "root".' }],
+        },
+      };
+    };
+    renderAdmin(ROUTE, handlers, ADMIN);
+    await table();
+    await user.click(screen.getByRole('button', { name: 'Benutzer importieren' }));
+    const form = within(await dialog('Benutzer aus CSV importieren'));
+    const file = new File(
+      ['email,display_name,roles\nnew@example.org,New,organizer\nx@example.org,X,root\n'],
+      'users.csv',
+      { type: 'text/csv' },
+    );
+    await user.upload(form.getByLabelText('CSV-Datei'), file);
+    await user.click(form.getByRole('button', { name: 'Importieren' }));
+
+    expect(await form.findByText(/1 von 2 Zeilen angelegt, 1 übersprungen/)).toBeTruthy();
+    expect(form.getByText('Unknown role "root".')).toBeTruthy();
+    expect((sent as { csv: string }).csv).toContain('new@example.org');
   });
 });

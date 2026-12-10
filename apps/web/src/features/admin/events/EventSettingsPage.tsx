@@ -6,6 +6,8 @@ import { Alert } from '../../../components/Alert';
 import { CopyButton } from '../../../components/CopyButton';
 import { Button } from '../../../components/Button';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { Dialog } from '../../../components/Dialog';
+import { TextField } from '../../../components/TextField';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { describeError, useI18n } from '../../../i18n';
 import { DownloadButton } from '../lib/download';
@@ -40,12 +42,17 @@ export default function EventSettingsPage() {
   const [busy, setBusy] = useState(false);
   const [deleteAsk, setDeleteAsk] = useState<Confirmation | null>(null);
   const [anonymizeAsk, setAnonymizeAsk] = useState<number | null>(null);
+  const [templateAsk, setTemplateAsk] = useState(false);
+  const [templateName, setTemplateName] = useState('');
+  const [savingTemplate, setSavingTemplate] = useState(false);
   usePageTitle(`${t('admin.events.settings.title')} – ${event.name}`);
 
   const passed = readEventPageState(location.state);
   const registrationUrl = `${window.location.origin}/events/${encodeURIComponent(event.id)}/register`;
   const resultsPath = `/events/${encodeURIComponent(event.id)}/results`;
   const resultsUrl = `${window.location.origin}${resultsPath}`;
+  const eventPath = `/events/${encodeURIComponent(event.id)}`;
+  const eventUrl = `${window.location.origin}${eventPath}`;
   const deadlinePassed = Date.now() > event.registrationDeadline;
   const limitReached =
     event.participantLimit !== undefined && event.registrationCount >= event.participantLimit;
@@ -63,6 +70,21 @@ export default function EventSettingsPage() {
       show(describeError(t, error), { variant: 'error' });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const saveTemplate = async () => {
+    const name = templateName.trim();
+    if (name === '') return;
+    setSavingTemplate(true);
+    try {
+      await api.eventTemplates.save(event.id, name);
+      setTemplateAsk(false);
+      show(t('admin.events.settings.templateSaved', { name }));
+    } catch (error) {
+      show(describeError(t, error), { variant: 'error' });
+    } finally {
+      setSavingTemplate(false);
     }
   };
 
@@ -222,6 +244,12 @@ export default function EventSettingsPage() {
         </div>
         <div className="admin-toolbar admin-toolbar--wrap">
           <p>
+            {t('admin.events.settings.eventAddress')} <Link to={eventPath}>{eventUrl}</Link>
+          </p>
+          <CopyButton value={eventUrl} />
+        </div>
+        <div className="admin-toolbar admin-toolbar--wrap">
+          <p>
             {t('admin.events.settings.formAddress')}{' '}
             <Link to={`/events/${encodeURIComponent(event.id)}/register`}>{registrationUrl}</Link>
           </p>
@@ -268,6 +296,23 @@ export default function EventSettingsPage() {
         </Button>
       </section>
 
+      <section className="stack" aria-labelledby={`${headings}-template`}>
+        <h2 id={`${headings}-template`}>{t('admin.events.settings.templateHeading')}</h2>
+        <p>{t('admin.events.settings.templateText')}</p>
+        <div>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => {
+              setTemplateName(event.name);
+              setTemplateAsk(true);
+            }}
+          >
+            {t('admin.events.settings.templateSave')}
+          </Button>
+        </div>
+      </section>
+
       <section className="stack admin-danger" aria-labelledby={`${headings}-danger`}>
         <h2 id={`${headings}-danger`}>{t('admin.events.settings.dangerHeading')}</h2>
         {auth.hasRole('administrator') ? (
@@ -301,6 +346,51 @@ export default function EventSettingsPage() {
           </div>
         </div>
       </section>
+
+      <Dialog
+        open={templateAsk}
+        title={t('admin.events.settings.templateTitle')}
+        onClose={() => {
+          setTemplateAsk(false);
+        }}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setTemplateAsk(false);
+              }}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="submit"
+              form={`${headings}-template-form`}
+              disabled={savingTemplate || templateName.trim() === ''}
+            >
+              {t('common.save')}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id={`${headings}-template-form`}
+          onSubmit={(submitted) => {
+            submitted.preventDefault();
+            void saveTemplate();
+          }}
+        >
+          <TextField
+            label={t('admin.events.settings.templateName')}
+            hint={t('admin.events.settings.templateNameHint')}
+            maxLength={100}
+            value={templateName}
+            onChange={(changed) => {
+              setTemplateName(changed.target.value);
+            }}
+          />
+        </form>
+      </Dialog>
 
       <ConfirmDialog
         open={deleteAsk !== null}

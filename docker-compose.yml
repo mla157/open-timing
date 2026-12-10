@@ -21,6 +21,12 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-false}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SESSION_TIMEOUT_MINUTES: ${SESSION_TIMEOUT_MINUTES:-60}
+      # Demo sandbox: seeds sample data and lets visitors reset it. Never with real data.
+      DEMO_MODE: ${DEMO_MODE:-false}
+      # Pre-migration backups kept in /data/backups; 0 turns them off.
+      BACKUP_GENERATIONS: ${BACKUP_GENERATIONS:-5}
+      # memory (default) or database: keeps lockouts across restarts.
+      RATE_LIMIT_STORE: ${RATE_LIMIT_STORE:-memory}
       # Empty: embedded SQLite in /data. For PostgreSQL set a postgresql:// URL (see .env.example).
       DATABASE_URL: ${DATABASE_URL:-}
       # Email is off while SMTP_HOST is empty.

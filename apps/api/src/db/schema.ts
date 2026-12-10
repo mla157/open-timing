@@ -44,6 +44,21 @@ const json = (name: string, nullable = false): ColumnSpec => ({ name, type: 'jso
 /** Migration adding results display options and certificate images. */
 export const RESULTS_MIGRATION = '0002_results_and_certificates';
 
+/** Migration adding the table-backed rate-limit counters. */
+export const RATE_LIMIT_MIGRATION = '0005_rate_limit_entries';
+
+/** Migration adding the expected transponder code length (roadmap 5.3). */
+export const TRANSPONDER_CODE_LENGTH_MIGRATION = '0004_transponder_code_length';
+
+/** Migration adding championship series. */
+export const SERIES_MIGRATION = '0003_series';
+
+/** Migration adding the certificate orientation (roadmap 3.4). */
+export const CERTIFICATE_LAYOUT_MIGRATION = '0007_certificate_layout';
+
+/** Migration adding saved event templates. */
+export const EVENT_TEMPLATES_MIGRATION = '0006_event_templates';
+
 export const users: TableSpec = {
   name: 'users',
   columns: [
@@ -100,10 +115,12 @@ export const events: TableSpec = {
     text('accessPasswordHash', true),
     bool('certificatesEnabled'),
     text('certificateTemplate', true),
+    { ...text('certificateLayout', true), addedIn: CERTIFICATE_LAYOUT_MIGRATION },
     bool('resultsPublished'),
     bool('emailConfirmationEnabled'),
     text('privacyNotice'),
     { ...bool('abbreviateNames', true), addedIn: RESULTS_MIGRATION },
+    { ...int('transponderCodeLength', true), addedIn: TRANSPONDER_CODE_LENGTH_MIGRATION },
   ],
   primaryKey: ['id'],
   indexes: [['ownerId']],
@@ -255,6 +272,71 @@ export const certificateImages: TableSpec = {
   addedIn: RESULTS_MIGRATION,
 };
 
+/**
+ * Persisted attempt counters, so a restart does not reset a lockout (Req 10.5). One row per
+ * limiter key; `failures` is the JSON array of attempt times still inside the window.
+ */
+export const rateLimitEntries: TableSpec = {
+  name: 'rate_limit_entries',
+  columns: [text('key'), json('failures'), int('lockedUntil', true), int('updatedAt')],
+  primaryKey: ['key'],
+  indexes: [['updatedAt']],
+  addedIn: RATE_LIMIT_MIGRATION,
+};
+
+/**
+ * Saved event templates (roadmap 4.6): settings and age groups an organizer can start a new
+ * event from. JSON columns keep the shape flexible as the event form grows.
+ */
+export const eventTemplates: TableSpec = {
+  name: 'event_templates',
+  columns: [
+    text('id'),
+    text('ownerId'),
+    text('name'),
+    json('settings'),
+    json('ageGroups'),
+    int('createdAt'),
+  ],
+  primaryKey: ['id'],
+  indexes: [['ownerId']],
+  foreignKeys: [{ column: 'ownerId', references: 'users', onDelete: 'cascade' }],
+  addedIn: EVENT_TEMPLATES_MIGRATION,
+};
+
+/**
+ * A championship over several events (see `docs/spec/series-ranking.md`). The ranking is
+ * computed from the events' results on demand, so nothing derived is stored here.
+ */
+export const series: TableSpec = {
+  name: 'series',
+  columns: [
+    text('id'),
+    text('ownerId'),
+    text('name'),
+    text('scoring'),
+    int('bestOf', true),
+    int('minEvents'),
+  ],
+  primaryKey: ['id'],
+  indexes: [['ownerId']],
+  foreignKeys: [{ column: 'ownerId', references: 'users', onDelete: 'cascade' }],
+  addedIn: SERIES_MIGRATION,
+};
+
+/** Events of a series. Deleting either side removes the membership. */
+export const seriesEvents: TableSpec = {
+  name: 'series_events',
+  columns: [text('seriesId'), text('eventId')],
+  primaryKey: ['seriesId', 'eventId'],
+  indexes: [['eventId']],
+  foreignKeys: [
+    { column: 'seriesId', references: 'series', onDelete: 'cascade' },
+    { column: 'eventId', references: 'events', onDelete: 'cascade' },
+  ],
+  addedIn: SERIES_MIGRATION,
+};
+
 /** Creation order; respects foreign key dependencies. */
 export const ALL_TABLES: readonly TableSpec[] = [
   users,
@@ -269,6 +351,10 @@ export const ALL_TABLES: readonly TableSpec[] = [
   results,
   auditEntries,
   certificateImages,
+  series,
+  seriesEvents,
+  rateLimitEntries,
+  eventTemplates,
 ];
 
 export function snake(name: string): string {

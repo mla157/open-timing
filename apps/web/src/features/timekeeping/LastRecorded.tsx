@@ -1,4 +1,5 @@
 import { Alert } from '../../components/Alert';
+import { Button } from '../../components/Button';
 import { useI18n, type Translate } from '../../i18n';
 import { formatTimeOfDay } from './clock';
 import type { DisplayRecord } from './display-records';
@@ -34,7 +35,18 @@ function describeWarning(t: Translate, warning: RecordingWarning): string {
  * of the recording (Req 16.2, 16.5, 17.13). The record is shown the moment it is on the device,
  * not when the server has answered. It is a live region: a screen reader announces each record.
  */
-export function LastRecorded({ last }: { last: LastRecord | undefined }) {
+export function LastRecorded({
+  last,
+  onUndo,
+  undoing = false,
+  undoError,
+}: {
+  last: LastRecord | undefined;
+  /** Undoes the last record: deletes it on the server or discards it on the device. */
+  onUndo?: (() => void) | undefined;
+  undoing?: boolean;
+  undoError?: string | undefined;
+}) {
   const { t, format } = useI18n();
   return (
     <section className="timekeeping-last" aria-labelledby="timekeeping-last-heading">
@@ -55,6 +67,12 @@ export function LastRecorded({ last }: { last: LastRecord | undefined }) {
               <Warning key={warning.kind}>{describeWarning(t, warning)}</Warning>
             ))}
             <p className="timekeeping-muted">{t('timekeeping.last.saved')}</p>
+            {onUndo === undefined ? null : (
+              <Button variant="secondary" disabled={undoing} onClick={onUndo}>
+                {t('timekeeping.last.undo')}
+              </Button>
+            )}
+            {undoError === undefined ? null : <Alert variant="error">{undoError}</Alert>}
           </>
         ) : null}
       </div>

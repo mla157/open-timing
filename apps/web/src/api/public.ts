@@ -1,5 +1,12 @@
 import type { ApiClient, DownloadedFile } from './client';
-import type { PublicEvent, PublicResults, RegistrationInput, RegistrationReceipt } from './types';
+import type {
+  PublicEvent,
+  PublicEventListItem,
+  PublicResults,
+  PublicStartList,
+  RegistrationInput,
+  RegistrationReceipt,
+} from './types';
 
 const enc = encodeURIComponent;
 
@@ -11,6 +18,15 @@ export function publicApi(client: ApiClient) {
   const base = (eventId: string) => `/api/public/events/${enc(eventId)}`;
 
   return {
+    /** Upcoming events with open registration, sorted by date (roadmap 3.3). */
+    events: async (signal?: AbortSignal) =>
+      (
+        await client.json<{ events: PublicEventListItem[] }>('GET', '/api/public/events', {
+          ...(signal ? { signal } : {}),
+        })
+      ).events,
+    /** The event as an iCalendar file, for `<a href download>` (roadmap 3.3). */
+    calendarUrl: (eventId: string) => client.url(`${base(eventId)}/calendar.ics`),
     /** The event for the registration form, and whether registration is open (Req 1.1, 1.6). */
     event: async (eventId: string, signal?: AbortSignal) =>
       (
@@ -52,6 +68,15 @@ export function publicApi(client: ApiClient) {
     ): Promise<DownloadedFile> =>
       client.file('POST', `${base(eventId)}/certificates/${enc(registrationId)}`, {
         ...(locale ? { query: { locale } } : {}),
+      }),
+
+    /**
+     * The public start list with start numbers, names, age groups and start times. An event with
+     * an access password answers 401 `access_password_required` until it is entered.
+     */
+    startList: (eventId: string, signal?: AbortSignal) =>
+      client.json<PublicStartList>('GET', `${base(eventId)}/start-list`, {
+        ...(signal ? { signal } : {}),
       }),
   };
 }

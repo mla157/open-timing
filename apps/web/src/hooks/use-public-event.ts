@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { isApiError, useApi, type PublicEvent } from '../../api';
+import { isApiError, useApi, type PublicEvent } from '../api';
 
 export type EventLoad =
   | { status: 'loading' }
@@ -11,10 +11,11 @@ const LOADING: EventLoad = { status: 'loading' };
 const NOT_FOUND: EventLoad = { status: 'not-found' };
 
 /**
- * Loads the public data of the event: name, date, location, privacy notice, and whether
- * registration is open (Req 1.1, 1.6). `reload` tries again after a failure.
+ * Loads the public data of an event: name, date, location, privacy notice, and whether
+ * registration is open (Req 1.1, 1.6). Used by the registration form and the public event page.
+ * `reload` tries again after a failure.
  */
-export function useRegistrationEvent(eventId: string) {
+export function usePublicEvent(eventId: string) {
   const api = useApi();
   const [load, setLoad] = useState<EventLoad>(LOADING);
   const [reloads, setReloads] = useState(0);

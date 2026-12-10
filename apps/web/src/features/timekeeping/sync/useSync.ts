@@ -64,6 +64,8 @@ export interface UseSyncResult {
   measureClockNow(): void;
   /** The records on this device that the server has not acknowledged, oldest first. */
   listPending(limit?: number): Promise<QueuedRecord[]>;
+  /** Removes a pending record (undo). False when it was already uploaded or gone. */
+  discardPending(recordIdentifier: string): Promise<boolean>;
 }
 
 const noop = (): void => undefined;
@@ -254,6 +256,11 @@ export function useSync(options: UseSyncOptions): UseSyncResult {
     (limit?: number) => controller?.queue.listPending(limit) ?? Promise.resolve([]),
     [controller],
   );
+  const discardPending = useCallback(
+    (recordIdentifier: string) =>
+      controller?.queue.discard(recordIdentifier) ?? Promise.resolve(false),
+    [controller],
+  );
 
   // 'ready' only once the controller runs, so `record` never meets a missing controller.
   const status: SyncStatus =
@@ -272,5 +279,6 @@ export function useSync(options: UseSyncOptions): UseSyncResult {
     resume,
     measureClockNow,
     listPending,
+    discardPending,
   };
 }

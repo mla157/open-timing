@@ -1,15 +1,24 @@
 import { DEFAULT_MAX_RECORDS_PER_NUMBER } from '@open-timing/domain';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import type { EventView, RecordType, StartListEntry, TimeRecordView } from '../../api';
+import {
+  useApi,
+  type EventView,
+  type RecordType,
+  type StartListEntry,
+  type TimeRecordView,
+} from '../../api';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
 import { Loading } from '../../components/Loading';
 import { VisuallyHidden } from '../../components/VisuallyHidden';
-import { useI18n, type Translate } from '../../i18n';
+import { describeError, useI18n, type Translate } from '../../i18n';
 import { AssignDialog } from './AssignDialog';
+import { suggestStartAssignee, type StartSuggestion } from './auto-assign';
 import { ClockDisplay } from './ClockDisplay';
+import { CorrectDialog } from './CorrectDialog';
 import { formatTimeOfDay, startSchedule } from './clock';
+import { vibrate } from './haptics';
 import {
   countFor,
   countRecordsByNumber,
@@ -112,6 +121,7 @@ export function TimekeepingView({
   sound,
 }: TimekeepingViewProps) {
   const { t, format } = useI18n();
+  const api = useApi();
   const sync = useSync({
     eventId: event.id,
     syncThresholdMs: event.syncThresholdMs,
@@ -123,7 +133,9 @@ export function TimekeepingView({
   const index = useMemo(() => buildRegistrationIndex(participants), [participants]);
   const schedule = useMemo(() => startSchedule(participants), [participants]);
   const transponderAvailable =
-    index.byTransponderCode.size > 0 || event.transponderIntervalMs !== undefined;
+    index.byTransponderCode.size > 0 ||
+    event.transponderIntervalMs !== undefined ||
+    event.transponderCodeLength !== undefined;
 
   // --- input state: a ref for fast keystrokes, mirrored into state for rendering ---------------
   const stateRef = useRef<RecordingInputState>(createInputState());
@@ -139,8 +151,14 @@ export function TimekeepingView({
   const latest = useRef<Latest | undefined>(undefined);
   const [announcement, setAnnouncement] = useState('');
   const [last, setLast] = useState<LastRecord>();
+  const [undoing, setUndoing] = useState(false);
+  const [undoError, setUndoError] = useState<string>();
   const [renaming, setRenaming] = useState(false);
   const [assigning, setAssigning] = useState<(DisplayRecord & { id: string }) | undefined>();
+  const [correcting, setCorrecting] = useState<(DisplayRecord & { id: string }) | undefined>();
+  /** A failed one-tap assignment: the dialog opens with the suggested number and the reason. */
+  const [assignRetry, setAssignRetry] = useState<{ number?: string; failure?: string }>();
+  const [quickAssigning, setQuickAssigning] = useState<string>();
   /** Identifiers of the records made on this device: the stream must not announce them again. */
   const ownIdentifiers = useRef(new Set<string>());
 
@@ -175,6 +193,27 @@ export function TimekeepingView({
   );
   const counts = useMemo(() => countRecordsByNumber(records), [records]);
 
+  // --- auto-assign by start time (roadmap 2.1) ---------------------------------------------------
+  /** Start numbers that already have a start record: they are no suggestion any more. */
+  const startedNumbers = useMemo(() => {
+    const numbers = new Set<number>();
+    for (const record of records) {
+      if (record.type !== 'start' || record.unassigned) continue;
+      const number = record.participant?.startNumber ?? record.startNumber;
+      if (number !== undefined) numbers.add(number);
+    }
+    return numbers;
+  }, [records]);
+  const suggestions = useMemo(() => {
+    const byRecord = new Map<string, StartSuggestion>();
+    for (const record of records) {
+      if (!record.unassigned || record.id === undefined) continue;
+      const suggestion = suggestStartAssignee(record, schedule, startedNumbers);
+      if (suggestion !== undefined) byRecord.set(record.recordIdentifier, suggestion);
+    }
+    return byRecord;
+  }, [records, schedule, startedNumbers]);
+
   const recordingSettings = useMemo<RecordingSettings<Participant>>(
     () => ({
       recordingKey: settings.recordingKey,
@@ -193,6 +232,75 @@ export function TimekeepingView({
   useEffect(() => {
     latest.current = { sync, feed, index, settings, sound, recordingSettings, t };
   });
+
+  // --- one-tap confirmation of a start suggestion (roadmap 2.1) ---------------------------------
+  const announceAssigned = useCallback(
+    (updated: TimeRecordView) => {
+      const [display] = mergeRecords([updated], [], index);
+      if (display !== undefined) {
+        setAnnouncement(
+          t('timekeeping.records.announceAssigned', {
+            who: recordOwner(t, display),
+            time: formatTimeOfDay(format, display.effectiveTimeMs, 3),
+          }),
+        );
+      }
+    },
+    [index, t, format],
+  );
+
+  const confirmSuggestion = useCallback(
+    async (record: DisplayRecord, suggestion: StartSuggestion) => {
+      const startNumber = suggestion.participant.startNumber;
+      if (record.id === undefined || startNumber === undefined) return;
+      setQuickAssigning(record.recordIdentifier);
+      try {
+        const updated = await api.timeRecords.assign(event.id, record.id, { startNumber });
+        feed.replace(updated);
+        announceAssigned(updated);
+      } catch (error) {
+        // One tap failed: the dialog opens with the suggested number and the reason.
+        setAssigning({ ...record, id: record.id });
+        setAssignRetry({ number: String(startNumber), failure: describeError(t, error) });
+      } finally {
+        setQuickAssigning(undefined);
+      }
+    },
+    [api, event.id, feed, announceAssigned, t],
+  );
+
+  // --- undo the last record (roadmap 2.8) ---------------------------------------------------------
+  const undoLast = useCallback(async () => {
+    if (last?.status !== 'saved') return;
+    const record = last.record;
+    setUndoing(true);
+    setUndoError(undefined);
+    try {
+      if (record.pending) {
+        const discarded = await sync.discardPending(record.recordIdentifier);
+        feed.removeLocal(record.recordIdentifier);
+        if (!discarded) {
+          // The upload won the race: the record is on the server now, so delete it there.
+          const stored = (await api.timeRecords.list(event.id)).find(
+            (candidate) =>
+              candidate.recordIdentifier === record.recordIdentifier && !candidate.deleted,
+          );
+          if (stored !== undefined) {
+            feed.replace(await api.timeRecords.delete(event.id, stored.id));
+          }
+        }
+      } else if (record.id !== undefined) {
+        // The server keeps an audit entry for the deletion (Req 5.5).
+        feed.replace(await api.timeRecords.delete(event.id, record.id));
+      }
+      setLast(undefined);
+      setAnnouncement(t('timekeeping.last.undone'));
+    } catch (error) {
+      setUndoError(describeError(t, error));
+    } finally {
+      setUndoing(false);
+    }
+  }, [last, sync, feed, api, event.id, t]);
 
   // --- recording ---------------------------------------------------------------------------------
   const startRecord = useCallback(
@@ -217,11 +325,18 @@ export function TimekeepingView({
           const [display] = mergeRecords([], [stored], now.index);
           if (display !== undefined) setLast({ status: 'saved', record: display, warnings });
           if (now.settings.beepOnRecord) now.sound.play('confirm');
+          if (now.settings.hapticOnRecord) vibrate('confirm');
           if (
             now.settings.warningSound &&
             warnings.some((warning) => warning.kind === 'unknown-transponder-code')
           ) {
             now.sound.play('warning');
+          }
+          if (
+            now.settings.hapticOnRecord &&
+            warnings.some((warning) => warning.kind === 'unknown-transponder-code')
+          ) {
+            vibrate('warning');
           }
         },
         () => {
@@ -254,7 +369,7 @@ export function TimekeepingView({
 
   // Keys work on the whole page (Req 17.1), but not while a dialog or the station prompt has
   // the keyboard.
-  const keysActive = sync.status === 'ready' && assigning === undefined;
+  const keysActive = sync.status === 'ready' && assigning === undefined && correcting === undefined;
   useEffect(() => {
     if (!keysActive) return undefined;
     const onKeyDown = (keyboardEvent: KeyboardEvent) => {
@@ -295,6 +410,7 @@ export function TimekeepingView({
   useEffect(() => {
     const current = latest.current;
     if (unknownNumber && current?.settings.warningSound === true) current.sound.play('warning');
+    if (unknownNumber && current?.settings.hapticOnRecord === true) vibrate('warning');
   }, [unknownNumber]);
 
   const reloadStartListCount = useCallback(async () => {
@@ -386,8 +502,20 @@ export function TimekeepingView({
             onRecordButton={recordWithButton}
             disabled={!ready}
             inputRef={inputRef}
+            transponderCodeLength={event.transponderCodeLength}
           />
-          <LastRecorded last={last} />
+          <LastRecorded
+            last={last}
+            onUndo={
+              last?.status === 'saved'
+                ? () => {
+                    void undoLast();
+                  }
+                : undefined
+            }
+            undoing={undoing}
+            undoError={undoError}
+          />
           <RecordList
             records={records}
             status={feed.status}
@@ -397,8 +525,19 @@ export function TimekeepingView({
               void feed.reload();
             }}
             onAssign={(record) => {
-              if (record.id !== undefined) setAssigning({ ...record, id: record.id });
+              if (record.id !== undefined) {
+                setAssignRetry(undefined);
+                setAssigning({ ...record, id: record.id });
+              }
             }}
+            onCorrect={(record) => {
+              if (record.id !== undefined) setCorrecting({ ...record, id: record.id });
+            }}
+            suggestions={suggestions}
+            onConfirmSuggestion={(record, suggestion) => {
+              void confirmSuggestion(record, suggestion);
+            }}
+            busyRecordIdentifier={quickAssigning}
           />
           <SettingsPanel
             settings={settings}
@@ -420,21 +559,35 @@ export function TimekeepingView({
         <AssignDialog
           eventId={event.id}
           record={assigning}
+          {...(assignRetry?.number !== undefined ? { initialNumber: assignRetry.number } : {})}
+          {...(assignRetry?.failure !== undefined ? { initialFailure: assignRetry.failure } : {})}
           onClose={() => {
             setAssigning(undefined);
+            setAssignRetry(undefined);
           }}
           onAssigned={(updated) => {
             feed.replace(updated);
             setAssigning(undefined);
-            const [display] = mergeRecords([updated], [], index);
-            if (display !== undefined) {
-              setAnnouncement(
-                t('timekeeping.records.announceAssigned', {
-                  who: recordOwner(t, display),
-                  time: formatTimeOfDay(format, display.effectiveTimeMs, 3),
-                }),
-              );
-            }
+            setAssignRetry(undefined);
+            announceAssigned(updated);
+          }}
+        />
+      )}
+      {correcting === undefined ? null : (
+        <CorrectDialog
+          eventId={event.id}
+          record={correcting}
+          onClose={() => {
+            setCorrecting(undefined);
+          }}
+          onCorrected={(updated) => {
+            feed.replace(updated);
+            setCorrecting(undefined);
+            setAnnouncement(
+              t('timekeeping.records.announceCorrected', {
+                time: formatTimeOfDay(format, updated.effectiveTimeMs, 3),
+              }),
+            );
           }}
         />
       )}

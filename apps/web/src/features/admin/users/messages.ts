@@ -42,6 +42,33 @@ export const de = {
     passwordHintEdit:
       'Leer lassen, um das Passwort zu behalten. Ein neues Passwort (mindestens {min} Zeichen) beendet alle Sitzungen des Benutzers.',
   },
+  import: {
+    open: 'Benutzer importieren',
+    title: 'Benutzer aus CSV importieren',
+    intro:
+      'Jede Zeile legt ein Konto an. Vorhandene E-Mail-Adressen werden übersprungen, neue Benutzer erhalten eine Einladungs-E-Mail.',
+    columns: 'Spalten (Kopfzeile):',
+    rolesHint: 'Rollen werden mit Semikolon getrennt, zum Beispiel organizer;timekeeper.',
+    file: 'CSV-Datei',
+    submit: 'Importieren',
+    noFile: 'Bitte wählen Sie eine Datei.',
+    serverDetail: 'Meldung des Servers:',
+    reportTitle: 'Importbericht',
+    summary:
+      '{created} von {total} Zeilen angelegt, {skipped} übersprungen (E-Mail-Adresse bereits vorhanden).',
+    rejectedCaption: 'Abgelehnte Zeilen',
+    row: 'Zeile',
+    line: 'Dateizeile',
+    column: 'Spalte',
+    reason: 'Grund',
+  },
+  overview: {
+    title: 'Rollenübersicht',
+    intro:
+      'Wer welche Rolle hat und für welche Veranstaltungen Zeitnehmer-Zugriff. Zugriffe werden bei der Veranstaltung verwaltet.',
+    caption: 'Rollen und Zugriffe je Benutzer',
+    grants: 'Zeitnehmer-Zugriff',
+  },
 };
 
 export const en: Translation<typeof de> = {
@@ -84,5 +111,31 @@ export const en: Translation<typeof de> = {
       'Leave empty: the user receives an email with a link to set their own password. Otherwise at least {min} characters.',
     passwordHintEdit:
       'Leave empty to keep the password. A new password (at least {min} characters) ends all sessions of the user.',
+  },
+  import: {
+    open: 'Import users',
+    title: 'Import users from CSV',
+    intro:
+      'Each row creates an account. Existing email addresses are skipped; new users receive an invitation email.',
+    columns: 'Columns (header row):',
+    rolesHint: 'Roles are separated by semicolons, for example organizer;timekeeper.',
+    file: 'CSV file',
+    submit: 'Import',
+    noFile: 'Please choose a file.',
+    serverDetail: 'Server message:',
+    reportTitle: 'Import report',
+    summary: '{created} of {total} rows created, {skipped} skipped (email address already exists).',
+    rejectedCaption: 'Rejected rows',
+    row: 'Row',
+    line: 'File line',
+    column: 'Column',
+    reason: 'Reason',
+  },
+  overview: {
+    title: 'Role overview',
+    intro:
+      'Who has which role and timekeeper access to which events. Access is managed on the event page.',
+    caption: 'Roles and grants per user',
+    grants: 'Timekeeper access',
   },
 };

@@ -44,6 +44,7 @@ export const messages: Translation<typeof de> = {
     offline: 'No connection to the server. The last loaded version is in use.',
     footer: 'open-timing is free software.',
     version: 'Version {version}',
+    changelog: 'Changelog',
     sourceCode: 'Source code on GitHub',
     navigated: 'Page opened: {title}',
   },

@@ -199,6 +199,7 @@ describe('settings of the device', () => {
       outdoor: true,
       beepOnRecord: true,
       warningSound: true,
+      hapticOnRecord: true,
       countdown: true,
       recordingKey: 'F9',
       recordType: 'start' as const,

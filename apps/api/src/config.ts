@@ -28,6 +28,29 @@ export interface SmtpConfig {
   from: string;
 }
 
+/**
+ * Operator details for the Impressum (legal notice, § 5 DDG and § 18 (2) MStV). Only set when
+ * the operator configured them; the web app shows a hint instead of an incomplete notice.
+ */
+export interface LegalNoticeConfig {
+  providerName: string;
+  representedBy?: string;
+  street: string;
+  postalCode: string;
+  city: string;
+  country: string;
+  email: string;
+  phone?: string;
+  registerCourt?: string;
+  registerNumber?: string;
+  vatId?: string;
+  responsiblePerson?: string;
+  supervisoryAuthority?: string;
+  disputeStatement?: string;
+}
+
+export type RateLimitStoreKind = 'memory' | 'database';
+
 export interface AppConfig {
   host: string;
   port: number;
@@ -42,6 +65,17 @@ export interface AppConfig {
   webDistDir?: string;
   trustProxy: boolean;
   smtp?: SmtpConfig;
+  /** How many pre-migration backups to keep in `DATA_DIR/backups`. 0 disables backups. */
+  backupGenerations: number;
+  /** Operator details for the Impressum. Undefined: the notice is not configured. */
+  legal?: LegalNoticeConfig;
+  /** Where attempt counters live: in memory (default) or in the database (survives restarts). */
+  rateLimitStore: RateLimitStoreKind;
+  /**
+   * Demo instance (roadmap 7.1): seeds a sandbox event and lets visitors sign in as demo
+   * accounts and reset the data. Never enable it on an instance with real data.
+   */
+  demoMode: boolean;
 }
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -57,6 +91,9 @@ export const ENV_DEFAULTS = {
   TRUST_PROXY: 'false',
   SMTP_PORT: '587',
   SMTP_SECURE: 'false',
+  BACKUP_GENERATIONS: '5',
+  RATE_LIMIT_STORE: 'memory',
+  DEMO_MODE: 'false',
 } as const;
 
 function read(env: Env, name: string): string | undefined {
@@ -91,6 +128,75 @@ function readUrl(env: Env, name: string, def: string, protocols: readonly string
     throw new ConfigError(name, `must use one of ${protocols.join(', ')}`);
   }
   return raw.replace(/\/+$/, '');
+}
+
+const LEGAL_VARIABLES = [
+  'LEGAL_PROVIDER_NAME',
+  'LEGAL_REPRESENTED_BY',
+  'LEGAL_STREET',
+  'LEGAL_POSTAL_CODE',
+  'LEGAL_CITY',
+  'LEGAL_COUNTRY',
+  'LEGAL_EMAIL',
+  'LEGAL_PHONE',
+  'LEGAL_REGISTER_COURT',
+  'LEGAL_REGISTER_NUMBER',
+  'LEGAL_VAT_ID',
+  'LEGAL_RESPONSIBLE_PERSON',
+  'LEGAL_SUPERVISORY_AUTHORITY',
+  'LEGAL_DISPUTE_STATEMENT',
+] as const;
+
+/**
+ * Reads the Impressum details. All variables are optional as a group: without any `LEGAL_*`
+ * value there is no legal notice. As soon as one is set, the details that § 5 DDG requires
+ * (provider, address and email) must be complete, so a half-configured notice cannot go live.
+ */
+function readLegal(env: Env): LegalNoticeConfig | undefined {
+  if (LEGAL_VARIABLES.every((name) => read(env, name) === undefined)) return undefined;
+
+  const required = (name: string): string => {
+    const value = read(env, name);
+    if (value === undefined) {
+      throw new ConfigError(name, 'is required when the legal notice (Impressum) is configured');
+    }
+    return value;
+  };
+
+  const providerName = required('LEGAL_PROVIDER_NAME');
+  const street = required('LEGAL_STREET');
+  const postalCode = required('LEGAL_POSTAL_CODE');
+  const city = required('LEGAL_CITY');
+  const email = required('LEGAL_EMAIL');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new ConfigError('LEGAL_EMAIL', `must be an email address, got "${email}"`);
+  }
+
+  const optional = (name: string): string | undefined => read(env, name);
+  const representedBy = optional('LEGAL_REPRESENTED_BY');
+  const phone = optional('LEGAL_PHONE');
+  const registerCourt = optional('LEGAL_REGISTER_COURT');
+  const registerNumber = optional('LEGAL_REGISTER_NUMBER');
+  const vatId = optional('LEGAL_VAT_ID');
+  const responsiblePerson = optional('LEGAL_RESPONSIBLE_PERSON');
+  const supervisoryAuthority = optional('LEGAL_SUPERVISORY_AUTHORITY');
+  const disputeStatement = optional('LEGAL_DISPUTE_STATEMENT');
+  return {
+    providerName,
+    street,
+    postalCode,
+    city,
+    country: optional('LEGAL_COUNTRY') ?? 'Deutschland',
+    email,
+    ...(representedBy !== undefined ? { representedBy } : {}),
+    ...(phone !== undefined ? { phone } : {}),
+    ...(registerCourt !== undefined ? { registerCourt } : {}),
+    ...(registerNumber !== undefined ? { registerNumber } : {}),
+    ...(vatId !== undefined ? { vatId } : {}),
+    ...(responsiblePerson !== undefined ? { responsiblePerson } : {}),
+    ...(supervisoryAuthority !== undefined ? { supervisoryAuthority } : {}),
+    ...(disputeStatement !== undefined ? { disputeStatement } : {}),
+  };
 }
 
 /** Parses and validates the environment. Throws {@link ConfigError} naming the setting. */
@@ -154,6 +260,16 @@ export function loadConfig(env: Env = process.env): AppConfig {
   }
 
   const webDist = read(env, 'WEB_DIST_DIR');
+  const rateLimitStore = (
+    read(env, 'RATE_LIMIT_STORE') ?? ENV_DEFAULTS.RATE_LIMIT_STORE
+  ).toLowerCase();
+  if (rateLimitStore !== 'memory' && rateLimitStore !== 'database') {
+    throw new ConfigError(
+      'RATE_LIMIT_STORE',
+      `must be memory or database, got "${rateLimitStore}"`,
+    );
+  }
+  const legal = readLegal(env);
   return {
     host,
     port,
@@ -163,7 +279,11 @@ export function loadConfig(env: Env = process.env): AppConfig {
     publicUrl: readUrl(env, 'PUBLIC_URL', ENV_DEFAULTS.PUBLIC_URL, ['http:', 'https:']),
     sessionTimeoutMs: sessionMinutes * 60_000,
     trustProxy: readBool(env, 'TRUST_PROXY', ENV_DEFAULTS.TRUST_PROXY),
+    backupGenerations: readInt(env, 'BACKUP_GENERATIONS', ENV_DEFAULTS.BACKUP_GENERATIONS, 0, 100),
+    ...(legal !== undefined ? { legal } : {}),
+    rateLimitStore,
     ...(webDist !== undefined ? { webDistDir: path.resolve(webDist) } : {}),
     ...(smtp !== undefined ? { smtp } : {}),
+    demoMode: readBool(env, 'DEMO_MODE', ENV_DEFAULTS.DEMO_MODE),
   };
 }

@@ -1,3 +1,4 @@
+import type { RegistrationCsvMapping } from '@open-timing/domain';
 import type { ApiClient, DownloadedFile } from './client';
 import type {
   CsvImportReport,
@@ -12,6 +13,9 @@ import type {
 } from './types';
 
 const enc = encodeURIComponent;
+
+/** Excel file type of the .xlsx import and export (roadmap 3.4). */
+const XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /** Registration management of the organizer backend (Req 4, 12.4, 15, 17.9). */
 export function registrationsApi(client: ApiClient) {
@@ -51,16 +55,29 @@ export function registrationsApi(client: ApiClient) {
     delete: (eventId: string, registrationId: string, options: { confirm?: boolean } = {}) =>
       client.json<undefined>('DELETE', one(eventId, registrationId), { query: options }),
 
-    /** Imports a CSV file; valid rows are created, the report lists the rejected ones (Req 4.5). */
-    importCsv: (eventId: string, file: Blob | string) =>
+    /**
+     * Imports a CSV file; valid rows are created, the report lists the rejected ones (Req 4.5).
+     * `mapping` names the file column of each registration column (roadmap 5.2).
+     */
+    importCsv: (eventId: string, file: Blob | string, mapping?: RegistrationCsvMapping) =>
       client.json<CsvImportReport>('POST', `${base(eventId)}/import`, {
         rawBody: file,
         contentType: 'text/csv',
+        ...(mapping === undefined ? {} : { query: { mapping: JSON.stringify(mapping) } }),
+      }),
+    /** Imports an Excel (.xlsx) file; the first sheet is read like the CSV file (roadmap 3.4). */
+    importExcel: (eventId: string, file: Blob) =>
+      client.json<CsvImportReport>('POST', `${base(eventId)}/import`, {
+        rawBody: file,
+        contentType: XLSX_CONTENT_TYPE,
       }),
     exportCsv: (eventId: string): Promise<DownloadedFile> =>
       client.file('GET', `${base(eventId)}/export`),
     /** For `<a href download>`: the session cookie authorizes the request (Req 4.6). */
     exportCsvUrl: (eventId: string) => client.url(`${base(eventId)}/export`),
+    /** The registrations as an Excel file with the columns of the CSV export (roadmap 3.4). */
+    exportExcel: (eventId: string): Promise<DownloadedFile> =>
+      client.file('GET', `${base(eventId)}/export.xlsx`),
   };
 }
 

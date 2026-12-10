@@ -6,6 +6,7 @@ import type {
   AgeGroupsFromTemplate,
   AgeGroupTemplate,
   CreateEventInput,
+  EventTemplate,
   EventView,
   UpdateEventInput,
 } from './types';
@@ -86,5 +87,22 @@ export function ageGroupsApi(client: ApiClient) {
       client.json<AgeGroupSaved>('PATCH', `${base(eventId)}/${enc(ageGroupId)}`, { body: input }),
     delete: (eventId: string, ageGroupId: string) =>
       client.json<{ reassigned: number }>('DELETE', `${base(eventId)}/${enc(ageGroupId)}`),
+  };
+}
+
+/** Saved event templates: settings and age groups to start a new event from (roadmap 4.6). */
+export function eventTemplatesApi(client: ApiClient) {
+  return {
+    list: async () =>
+      (await client.json<{ templates: EventTemplate[] }>('GET', '/api/event-templates')).templates,
+    /** Copies the settings and age groups of the event into a new template. */
+    save: async (eventId: string, name: string) =>
+      (
+        await client.json<{ template: EventTemplate }>('POST', '/api/event-templates', {
+          body: { eventId, name },
+        })
+      ).template,
+    delete: (templateId: string) =>
+      client.json<undefined>('DELETE', `/api/event-templates/${enc(templateId)}`),
   };
 }

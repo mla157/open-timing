@@ -218,6 +218,7 @@ export function registerCertificateRoutes(app: FastifyInstance, ctx: AppContext)
         lines.map((l) => ({ data: certificateData(printedEvent(event, locale), l) })),
         templateFor(event.certificateTemplate, locale),
         await repos.certificateImages.find(event.id),
+        event.certificateLayout ?? 'landscape',
       );
       await audit(ctx, {
         entity: 'event',
@@ -280,6 +281,7 @@ export function registerCertificateRoutes(app: FastifyInstance, ctx: AppContext)
         [{ data: certificateData(printedEvent(event, locale), line) }],
         templateFor(event.certificateTemplate, locale),
         await repos.certificateImages.find(event.id),
+        event.certificateLayout ?? 'landscape',
       );
       return reply
         .type('application/pdf')

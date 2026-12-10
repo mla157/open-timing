@@ -14,6 +14,8 @@ import {
 } from './test-helpers.js';
 import { GENERIC_LOGIN_ERROR } from './routes/auth.js';
 import { SESSION_COOKIE } from './auth/sessions.js';
+import { buildApp } from './app.js';
+import { Store } from './db/repositories.js';
 
 function suite(kind: DbKind, skip: boolean): void {
   describe.skipIf(skip)(`API server (${kind})`, () => {
@@ -269,6 +271,30 @@ function suite(kind: DbKind, skip: boolean): void {
         for (let i = 0; i < 6; i++) await login(tt, 'ghost@example.org', 'wrong password!!');
         expect((await login(tt, 'ghost@example.org', 'wrong password!!')).statusCode).toBe(429);
       });
+
+      it('keeps the lockout across a restart when counters are stored in the database (roadmap 4.5)', async () => {
+        const tt = await create({ RATE_LIMIT_STORE: 'database' });
+        await setupAdmin(tt);
+        for (let i = 0; i < 6; i++) await login(tt, ADMIN.email, 'wrong password!!');
+        expect((await login(tt, ADMIN.email, ADMIN.password)).statusCode).toBe(429);
+
+        // A second app on the same database stands in for a restart of the server.
+        const restarted = await buildApp(tt.config, {
+          store: new Store(tt.db),
+          mailer: tt.mailer,
+          now: tt.clock.now,
+        });
+        try {
+          const res = await restarted.inject({
+            method: 'POST',
+            url: '/api/auth/login',
+            payload: { email: ADMIN.email, password: ADMIN.password },
+          });
+          expect(res.statusCode).toBe(429);
+        } finally {
+          await restarted.close();
+        }
+      });
     });
 
     describe('user management and authorization', () => {
@@ -317,6 +343,62 @@ function suite(kind: DbKind, skip: boolean): void {
           payload: { email: 'z@example.org', displayName: 'z', roles: ['root'] },
         });
         expect(invalidRole.statusCode).toBe(400);
+      });
+
+      it('imports users from CSV and lists roles and grants (roadmap 4.4)', async () => {
+        const tt = await create();
+        const cookie = await setupAdmin(tt);
+        await createUser(tt, cookie, 'existing@example.org', ['organizer']);
+        const csv = [
+          'email,display_name,roles',
+          'new@example.org,New Person,organizer;timekeeper',
+          'existing@example.org,Existing,organizer',
+          'broken@example.org,Broken,root',
+        ].join('\n');
+        const res = await tt.app.inject({
+          method: 'POST',
+          url: '/api/users/import',
+          headers: { cookie },
+          payload: { csv },
+        });
+        expect(res.statusCode).toBe(200);
+        const report = res.json<{
+          total: number;
+          created: number;
+          skipped: number;
+          rejected: { row: number; column?: string }[];
+        }>();
+        expect(report).toMatchObject({ total: 2, created: 1, skipped: 1 });
+        expect(report.rejected).toEqual([expect.objectContaining({ row: 3, column: 'roles' })]);
+        // The new account gets an invitation link, like a single creation without a password.
+        expect(tt.mailer.sent.at(-1)?.to).toBe('new@example.org');
+
+        const users = (
+          await tt.app.inject({ method: 'GET', url: '/api/users', headers: { cookie } })
+        ).json<{ users: { id: string; email: string; roles: string[] }[] }>().users;
+        const created = users.find((user) => user.email === 'new@example.org');
+        expect(created?.roles).toEqual(['organizer', 'timekeeper']);
+
+        await seedEvent(tt, users[0]?.id ?? '', 'grant-event');
+        await tt.db.run(
+          'INSERT INTO event_grants (user_id, event_id, granted_at) VALUES (?, ?, ?)',
+          [created?.id ?? '', 'grant-event', 5],
+        );
+        const grants = (
+          await tt.app.inject({ method: 'GET', url: '/api/users/grants', headers: { cookie } })
+        ).json<{ grants: unknown[] }>().grants;
+        expect(grants).toEqual([
+          { userId: created?.id, eventId: 'grant-event', eventName: 'E', grantedAt: 5 },
+        ]);
+
+        const invalid = await tt.app.inject({
+          method: 'POST',
+          url: '/api/users/import',
+          headers: { cookie },
+          payload: { csv: 'email\nx@example.org' },
+        });
+        expect(invalid.statusCode).toBe(400);
+        expect(invalid.json<{ error: string }>().error).toBe('invalid_csv');
       });
 
       it('rejects actions the role does not permit with 403 (Req 10.11)', async () => {
@@ -751,6 +833,144 @@ function suite(kind: DbKind, skip: boolean): void {
         );
         expect(res.body).not.toContain('a long enough password');
         expect(res.body).not.toContain(ADMIN.password);
+      });
+
+      it('filters by entity, action, user, time range and free text', async () => {
+        const tt = await create();
+        const admin = await setupAdmin(tt);
+        const rows = [
+          [
+            'a1',
+            'event',
+            'e1',
+            'event.update',
+            '{"name":"Old name"}',
+            '{"name":"New name"}',
+            'u1',
+            1000,
+          ],
+          ['a2', 'user', 'u1', 'user.create', null, '{"email":"o@example.org"}', 'u1', 2000],
+          ['a3', 'event', 'e2', 'event.delete', null, '{"reason":"duplicate"}', 'u2', 3000],
+        ];
+        for (const row of rows) {
+          await tt.db.run(
+            `INSERT INTO audit_entries (id, entity, entity_id, action, previous_value, details, user_id, changed_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            row,
+          );
+        }
+        const ids = async (query: string): Promise<string[]> => {
+          const res = await tt.app.inject({
+            method: 'GET',
+            url: `/api/audit-log${query}`,
+            headers: { cookie: admin },
+          });
+          expect(res.statusCode).toBe(200);
+          return res.json<{ entries: { id: string }[] }>().entries.map((entry) => entry.id);
+        };
+
+        expect(await ids('?entity=event')).toEqual(['a3', 'a1']);
+        expect(await ids('?action=user.create')).toEqual(['a2']);
+        expect(await ids('?userId=u2')).toEqual(['a3']);
+        expect(await ids('?from=1500&to=2500')).toEqual(['a2']);
+        expect(await ids('?q=duplicate')).toEqual(['a3']);
+        // Free text is case-insensitive and also matches stored JSON values.
+        expect(await ids('?q=OLD%20NAME')).toEqual(['a1']);
+        expect(await ids('?entity=event&userId=u1')).toEqual(['a1']);
+        expect(await ids('?offset=1&limit=1&entity=event')).toEqual(['a1']);
+
+        const invalid = await tt.app.inject({
+          method: 'GET',
+          url: '/api/audit-log?from=not-a-number',
+          headers: { cookie: admin },
+        });
+        expect(invalid.statusCode).toBe(400);
+      });
+    });
+
+    describe('operations dashboard (Req 12.7)', () => {
+      it('reports version, database, counts, stations and live streams to administrators', async () => {
+        const tt = await create();
+        const admin = await setupAdmin(tt);
+        const owner = (await tt.db.all<{ id: string }>('SELECT id FROM users LIMIT 1'))[0];
+        await seedEvent(tt, owner?.id ?? '', 'ops-event');
+        await tt.db.run(
+          `INSERT INTO stations (id, event_id, name) VALUES ('st1', 'ops-event', 'Finish')`,
+        );
+        await tt.db.run(
+          `INSERT INTO time_records (id, event_id, record_identifier, type, station_id, server_received_at, effective_time_ms, source, uncorrected, flagged_for_review, deleted)
+           VALUES ('tr-ops', 'ops-event', 'rid-ops', 'finish', 'st1', 1234, 500, 'online', 0, 0, 0)`,
+        );
+        const unsubscribe = tt.bus.subscribe('ops-event', { send: () => {}, close: () => {} });
+        try {
+          const res = await tt.app.inject({
+            method: 'GET',
+            url: '/api/ops',
+            headers: { cookie: admin },
+          });
+          expect(res.statusCode).toBe(200);
+          const body = res.json<{
+            version: string;
+            uptimeSeconds: number;
+            database: { dialect: string; sizeBytes: number };
+            counts: Record<string, number>;
+            stations: { id: string; name: string; eventName: string; lastUploadAt?: number }[];
+            sse: { subscribers: number; byEvent: Record<string, number> };
+            backups: unknown[];
+          }>();
+          expect(body.version).toMatch(/^\d+\.\d+\.\d+/);
+          expect(body.uptimeSeconds).toBeGreaterThanOrEqual(0);
+          expect(body.database.dialect).toBe(kind);
+          expect(body.database.sizeBytes).toBeGreaterThan(0);
+          expect(body.counts).toMatchObject({
+            users: 1,
+            events: 1,
+            registrations: 0,
+            timeRecords: 1,
+          });
+          expect(body.stations).toEqual([
+            {
+              id: 'st1',
+              name: 'Finish',
+              eventId: 'ops-event',
+              eventName: 'E',
+              lastUploadAt: 1234,
+            },
+          ]);
+          expect(body.sse).toEqual({ subscribers: 1, byEvent: { 'ops-event': 1 } });
+          expect(body.backups).toEqual([]);
+
+          const filename = 'open-timing-2026-01-01T00-00-00-000Z.sqlite';
+          const backupsDir = path.join(tt.config.dataDir, 'backups');
+          fs.mkdirSync(backupsDir, { recursive: true });
+          fs.writeFileSync(path.join(backupsDir, filename), 'backup-bytes');
+          const list = await tt.app.inject({
+            method: 'GET',
+            url: '/api/backups',
+            headers: { cookie: admin },
+          });
+          expect(list.json()).toEqual({
+            backups: [expect.objectContaining({ filename, format: 'sqlite', sizeBytes: 12 })],
+          });
+          const download = await tt.app.inject({
+            method: 'GET',
+            url: `/api/backups/${filename}`,
+            headers: { cookie: admin },
+          });
+          expect(download.statusCode).toBe(200);
+          expect(download.headers['content-disposition']).toContain(filename);
+          expect(download.body).toBe('backup-bytes');
+          const missing = await tt.app.inject({
+            method: 'GET',
+            url: '/api/backups/open-timing-missing.sqlite',
+            headers: { cookie: admin },
+          });
+          expect(missing.statusCode).toBe(404);
+        } finally {
+          unsubscribe();
+        }
+
+        expect((await tt.app.inject({ method: 'GET', url: '/api/ops' })).statusCode).toBe(401);
       });
     });
   });

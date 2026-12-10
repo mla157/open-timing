@@ -7,6 +7,9 @@
 import type {
   AgeBasis,
   AgeGroup,
+  CertificateLayout,
+  EventTemplate,
+  EventTemplateSettings,
   EventType,
   Gender,
   GenderFilter,
@@ -16,6 +19,7 @@ import type {
   RecordType,
   ResultStatus,
   Role,
+  SeriesScoring,
   TimeRecord,
   TimeResolution,
   Event as TimingEvent,
@@ -24,6 +28,9 @@ import type {
 export type {
   AgeBasis,
   AgeGroup,
+  CertificateLayout,
+  EventTemplate,
+  EventTemplateSettings,
   EventType,
   Gender,
   GenderFilter,
@@ -32,16 +39,39 @@ export type {
   RecordType,
   ResultStatus,
   Role,
+  SeriesScoring,
   TimeResolution,
 };
 
 // --- instance metadata --------------------------------------------------------------------
 
-/** Version and revision of the running instance (`GET /api/meta`, for the page footer). */
+/**
+ * Operator details for the Impressum (`GET /api/meta`). Null in the response when the operator
+ * has not configured them.
+ */
+export interface LegalNotice {
+  providerName: string;
+  representedBy?: string;
+  street: string;
+  postalCode: string;
+  city: string;
+  country: string;
+  email: string;
+  phone?: string;
+  registerCourt?: string;
+  registerNumber?: string;
+  vatId?: string;
+  responsiblePerson?: string;
+  supervisoryAuthority?: string;
+  disputeStatement?: string;
+}
+
+/** Version, revision and legal notice of the running instance (`GET /api/meta`). */
 export interface AppMeta {
   version: string;
   /** Git commit of the build; null outside a Docker build. */
   revision: string | null;
+  legal: LegalNotice | null;
 }
 
 // --- users and sessions ------------------------------------------------------------------
@@ -78,6 +108,22 @@ export interface UpdateUserInput {
   password?: string;
 }
 
+/** A timekeeper grant with the name of its event (`GET /api/users/grants`). */
+export interface UserGrantOverview {
+  userId: string;
+  eventId: string;
+  eventName: string;
+  grantedAt: number;
+}
+
+/** Answer of the bulk user import. */
+export interface UserImportReport {
+  total: number;
+  created: number;
+  skipped: number;
+  rejected: { row: number; line: number; column?: string; message: string }[];
+}
+
 /** The signed-in user's own account. */
 export interface UpdateAccountInput {
   displayName?: string;
@@ -111,6 +157,22 @@ export interface AuditLogEntry {
   details?: unknown;
 }
 
+/** Filters of the audit log listing; `limit` and `offset` page through the entries. */
+// A type alias (not an interface) so it is assignable to the client's query record.
+export type AuditLogQuery = {
+  limit?: number;
+  offset?: number;
+  entity?: string;
+  action?: string;
+  userId?: string;
+  /** Entries at or after this time (epoch ms). */
+  from?: number;
+  /** Entries at or before this time (epoch ms). */
+  to?: number;
+  /** Free text, matched against action, entity id and the JSON values. */
+  q?: string;
+};
+
 // --- events and age groups ---------------------------------------------------------------
 
 /** An event as the organizer backend sees it. */
@@ -140,20 +202,30 @@ export interface CreateEventInput {
   startInterval?: number;
   maxRecordsPerNumber?: number;
   transponderIntervalMs?: number;
+  transponderCodeLength?: number;
+  /** Id of a saved event template whose age groups are created with the event. */
+  templateId?: string;
 }
 
 /** Changes of an event. `null` clears an optional setting. */
 export type UpdateEventInput = Partial<
   Omit<
     CreateEventInput,
-    'participantLimit' | 'startInterval' | 'maxRecordsPerNumber' | 'transponderIntervalMs'
+    | 'participantLimit'
+    | 'startInterval'
+    | 'maxRecordsPerNumber'
+    | 'transponderIntervalMs'
+    | 'transponderCodeLength'
+    | 'templateId'
   >
 > & {
   participantLimit?: number | null;
   startInterval?: number | null;
   maxRecordsPerNumber?: number | null;
   transponderIntervalMs?: number | null;
+  transponderCodeLength?: number | null;
   certificateTemplate?: string | null;
+  certificateLayout?: CertificateLayout | null;
 };
 
 /** Answer to deleting an event with registrations without `confirm` (409 `confirmation_required`). */
@@ -205,6 +277,9 @@ export interface RegistrationInput {
   consent: true;
   /** Organizer endpoint only. */
   transponderCode?: string;
+  /** Organizer endpoint only: a late entry at the venue (roadmap 2.5). */
+  startNumber?: number;
+  startTime?: number;
 }
 
 export interface UpdateRegistrationInput {
@@ -305,6 +380,35 @@ export type PublicResults =
       results: PublicResultLine[];
     };
 
+/** One entry of the public event list (upcoming events with open registration). */
+export interface PublicEventListItem {
+  id: string;
+  name: string;
+  date: string;
+  location: string;
+  registrationDeadline: number;
+}
+
+export interface PublicStartListEntry {
+  startNumber: number;
+  /** First name and surname, abbreviated when the event uses abbreviated names. */
+  name: string;
+  ageGroup?: string;
+  /** Epoch ms of the scheduled start; absent while it is not assigned. */
+  startTime?: number;
+}
+
+export interface PublicStartList {
+  event: {
+    id: string;
+    name: string;
+    date: string;
+    location: string;
+    hasAccessPassword: boolean;
+  };
+  entries: PublicStartListEntry[];
+}
+
 // --- start list --------------------------------------------------------------------------
 
 export interface StartListEntry {
@@ -395,3 +499,133 @@ export interface StreamEventMap {
   'results.updated': { eventId: string };
 }
 export type StreamEventName = keyof StreamEventMap;
+
+// --- operations dashboard ----------------------------------------------------------------
+
+export interface OpsStation {
+  id: string;
+  name: string;
+  eventId: string;
+  eventName: string;
+  /** Server time of the newest record of the station; absent when it has none yet. */
+  lastUploadAt?: number;
+}
+
+/** `GET /api/ops`: the state of the running instance (administrator). */
+export interface OpsStatus {
+  version: string;
+  uptimeSeconds: number;
+  database: { dialect: 'sqlite' | 'postgres'; sizeBytes: number };
+  counts: {
+    users: number;
+    events: number;
+    registrations: number;
+    timeRecords: number;
+    auditEntries: number;
+  };
+  stations: OpsStation[];
+  sse: { subscribers: number; byEvent: Record<string, number> };
+  backups: BackupInfo[];
+}
+
+/** A database backup in `DATA_DIR/backups`. */
+export interface BackupInfo {
+  filename: string;
+  createdAt: number;
+  sizeBytes: number;
+  format: 'sqlite' | 'json';
+}
+
+// --- series ------------------------------------------------------------------------------
+
+/** A championship over several events (`docs/spec/series-ranking.md`). */
+export interface SeriesInfo {
+  id: string;
+  ownerId: string;
+  name: string;
+  /** `sum` adds every scored rank, `best_of` only the best ones. Lower is better. */
+  scoring: SeriesScoring;
+  /** Counted ranks for `best_of`; absent for `sum`. */
+  bestOf?: number;
+  /** Minimum number of scored events for a participant to be ranked. */
+  minEvents: number;
+}
+
+/** A series in the list, with how many events it contains. */
+export interface SeriesSummary extends SeriesInfo {
+  eventCount: number;
+}
+
+export interface SeriesEventRef {
+  id: string;
+  name: string;
+  date: string;
+  location: string;
+}
+
+export interface CreateSeriesInput {
+  name: string;
+  scoring?: SeriesScoring;
+  bestOf?: number | null;
+  minEvents?: number;
+}
+
+export type UpdateSeriesInput = Partial<CreateSeriesInput>;
+
+export interface SeriesCell {
+  eventId: string;
+  eventName: string;
+  eventDate: string;
+  status: ResultStatus;
+  /** Rank that scored (age-group rank when present, else overall rank). */
+  rank?: number;
+  elapsedTruncatedMs?: number;
+  /** Formatted at the event's resolution. */
+  elapsed?: string;
+}
+
+export interface SeriesRow {
+  /** Normalized identity (last name, first name, birth date). */
+  key: string;
+  firstName: string;
+  lastName: string;
+  ageGroupName?: string;
+  /** Competition rank within the class; absent when not ranked. */
+  rank?: number;
+  points: number;
+  scored: number;
+  cells: SeriesCell[];
+}
+
+export interface SeriesGroup {
+  ageGroupName?: string;
+  rows: SeriesRow[];
+}
+
+export interface SeriesRanking {
+  /** Events with participants, sorted by date (the columns). */
+  events: { eventId: string; eventName: string; eventDate: string }[];
+  participantCount: number;
+  groups: SeriesGroup[];
+}
+
+/** `GET /api/series/:seriesId`: the series, its events and the computed ranking. */
+export interface SeriesDetail {
+  series: SeriesInfo;
+  events: SeriesEventRef[];
+  ranking: SeriesRanking;
+}
+
+// --- demo mode (roadmap 7.1) ---------------------------------------------------------------
+
+export type DemoRole = 'administrator' | 'timekeeper';
+
+export interface DemoAccount {
+  role: DemoRole;
+  email: string;
+  password: string;
+}
+
+/** `GET /api/demo`: only a demo instance (`DEMO_MODE=true`) has accounts. */
+export type DemoStatus =
+  { enabled: false } | { enabled: true; eventId: string; accounts: DemoAccount[] };

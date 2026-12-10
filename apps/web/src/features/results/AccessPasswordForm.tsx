@@ -7,6 +7,8 @@ export interface AccessPasswordFormProps {
   eventId: string;
   /** The server accepted the password and set the access cookie: load the results now. */
   onGranted: () => void;
+  /** Explanation above the field. Defaults to the results introduction. */
+  intro?: string;
 }
 
 /**
@@ -14,7 +16,7 @@ export interface AccessPasswordFormProps {
  * body of a POST, never in the address (Req 8.3). A wrong password gets the one generic answer of
  * the server; 429 means the address is blocked for a while (Req 8.4) and says for how long.
  */
-export function AccessPasswordForm({ eventId, onGranted }: AccessPasswordFormProps) {
+export function AccessPasswordForm({ eventId, onGranted, intro }: AccessPasswordFormProps) {
   const { t } = useI18n();
   const api = useApi();
   const fieldId = useId();
@@ -89,7 +91,7 @@ export function AccessPasswordForm({ eventId, onGranted }: AccessPasswordFormPro
           type="password"
           name="password"
           label={t('results.passwordLabel')}
-          hint={t('results.passwordIntro')}
+          hint={intro ?? t('results.passwordIntro')}
           error={fieldError}
           autoComplete="off"
           value={password}

@@ -1,6 +1,7 @@
 /** Helpers shared by API tests. Not part of the build output. */
 import { Buffer } from 'node:buffer';
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { inflateSync } from 'node:zlib';
@@ -90,8 +91,11 @@ export async function createTestApp(
   deps: Pick<AppDeps, 'sseHeartbeatMs'> = {},
 ): Promise<TestApp> {
   const testDb = await createTestDb(kind);
+  // Backups and other files of the app go to a throwaway directory, never into the repository.
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-timing-data-'));
   const config = loadConfig({
     ...testDb.env,
+    DATA_DIR: dataDir,
     LOG_LEVEL: 'silent',
     WEB_DIST_DIR: path.join(os.tmpdir(), 'open-timing-no-web-dist'),
     ...env,
@@ -118,6 +122,7 @@ export async function createTestApp(
       await app.close();
       await db.close();
       await testDb.cleanup();
+      fs.rmSync(dataDir, { recursive: true, force: true });
     },
   };
 }

@@ -1,7 +1,7 @@
 /**
- * Certificate (Urkunde) PDFs (Req 9.2, 9.4, 9.5, 9.8). One A4 landscape page per participant,
- * rendered from the organizer's text template, optionally over a background image or below a
- * logo.
+ * Certificate (Urkunde) PDFs (Req 9.2, 9.4, 9.5, 9.8). One A4 page per participant, landscape or
+ * portrait (roadmap 3.4), rendered from the organizer's text template, optionally over a
+ * background image or below a logo.
  */
 import {
   PDFDocument,
@@ -12,12 +12,16 @@ import {
   type PDFPage,
 } from 'pdf-lib';
 import { Buffer } from 'node:buffer';
-import type { Event } from '@open-timing/shared';
+import type { CertificateLayout, Event } from '@open-timing/shared';
 import type { CertificateImageRow } from '../db/repositories.js';
 import type { ResultLine } from '../events/results-view.js';
 import { wrapText } from './text.js';
 
-const PAGE: [number, number] = [841.89, 595.28];
+/** A4 in points (72 per inch), per orientation. */
+const PAGE_SIZE: Record<CertificateLayout, readonly [number, number]> = {
+  landscape: [841.89, 595.28],
+  portrait: [595.28, 841.89],
+};
 const MARGIN = 60;
 const MAX_LOGO = { width: 220, height: 110 };
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -141,7 +145,7 @@ async function embedImage(doc: PDFDocument, image: CertificateImageRow): Promise
   return image.mimeType === 'image/png' ? doc.embedPng(bytes) : doc.embedJpg(bytes);
 }
 
-/** Largest PNG accepted, in pixels (A4 landscape at 300 dpi is about 8.7 million). */
+/** Largest PNG accepted, in pixels (A4 at 300 dpi is about 8.7 million). */
 export const MAX_PNG_PIXELS = 9_000_000;
 
 /** Width and height from the PNG header (IHDR), without decoding; undefined when malformed. */
@@ -186,13 +190,14 @@ export async function createCertificatesPdf(
   entries: readonly CertificateEntry[],
   template: string,
   image: CertificateImageRow | undefined,
+  layout: CertificateLayout = 'landscape',
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const embedded = image === undefined ? undefined : await embedImage(doc, image);
   for (const entry of entries) {
-    const page = doc.addPage(PAGE);
+    const page = doc.addPage([...PAGE_SIZE[layout]]);
     if (embedded !== undefined && image !== undefined) drawImage(page, embedded, image.kind);
     drawText(page, font, bold, templateRows(template, entry.data), image?.kind === 'logo');
   }
@@ -200,16 +205,17 @@ export async function createCertificatesPdf(
 }
 
 function drawImage(page: PDFPage, image: PDFImage, kind: 'logo' | 'background'): void {
+  const { width: pageWidth, height: pageHeight } = page.getSize();
   if (kind === 'background') {
-    page.drawImage(image, { x: 0, y: 0, width: PAGE[0], height: PAGE[1] });
+    page.drawImage(image, { x: 0, y: 0, width: pageWidth, height: pageHeight });
     return;
   }
   const scale = Math.min(MAX_LOGO.width / image.width, MAX_LOGO.height / image.height, 1);
   const width = image.width * scale;
   const height = image.height * scale;
   page.drawImage(image, {
-    x: (PAGE[0] - width) / 2,
-    y: PAGE[1] - MARGIN / 2 - height,
+    x: (pageWidth - width) / 2,
+    y: pageHeight - MARGIN / 2 - height,
     width,
     height,
   });
@@ -222,7 +228,8 @@ function drawText(
   lines: readonly { text: string; heading: boolean }[],
   hasLogo: boolean,
 ): void {
-  const maxWidth = PAGE[0] - 2 * MARGIN;
+  const { width: pageWidth, height: pageHeight } = page.getSize();
+  const maxWidth = pageWidth - 2 * MARGIN;
   const rows: { text: string; font: PDFFont; size: number; gap: number }[] = [];
   for (const { text: content, heading } of lines) {
     const f = heading ? bold : font;
@@ -236,7 +243,7 @@ function drawText(
     }
   }
   const total = rows.reduce((sum, r) => sum + r.gap, 0);
-  const top = hasLogo ? PAGE[1] - MARGIN / 2 - MAX_LOGO.height - 20 : PAGE[1] - MARGIN;
+  const top = hasLogo ? pageHeight - MARGIN / 2 - MAX_LOGO.height - 20 : pageHeight - MARGIN;
   const available = top - MARGIN;
   let y = top - Math.max(0, (available - total) / 2);
   for (const row of rows) {
@@ -244,7 +251,7 @@ function drawText(
     if (row.text === '') continue;
     const width = row.font.widthOfTextAtSize(row.text, row.size);
     page.drawText(row.text, {
-      x: (PAGE[0] - width) / 2,
+      x: (pageWidth - width) / 2,
       y,
       size: row.size,
       font: row.font,

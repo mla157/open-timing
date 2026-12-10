@@ -7,6 +7,7 @@ export const ACTIONS = [
   'event.manage',
   'registration.manage',
   'results.manage',
+  'series.manage',
   'timeRecord.record',
   'timeRecord.view',
 ] as const;
@@ -20,6 +21,7 @@ export const ROLE_ACTIONS: Readonly<Record<Role, ReadonlySet<Action>>> = {
     'event.manage',
     'registration.manage',
     'results.manage',
+    'series.manage',
     'timeRecord.record',
     'timeRecord.view',
   ]),

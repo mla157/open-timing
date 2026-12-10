@@ -28,6 +28,11 @@ export interface RegistrationDialogProps {
   eventId: string;
   /** The registration to edit. Without it the dialog adds one (Req 4.2). */
   registration?: RegistrationView;
+  /**
+   * Late entry at the venue (roadmap 2.5): when adding, the start number and start time fields
+   * are shown, pre-filled with these values.
+   */
+  late?: { startNumber: number; startTime?: number };
   /** All registrations of the event, to name the holder of a transponder code in conflict. */
   registrations: readonly RegistrationView[];
   onClose: () => void;
@@ -49,7 +54,12 @@ interface Values {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function initialValues(registration: RegistrationView | undefined): Values {
+function initialValues(
+  registration: RegistrationView | undefined,
+  late: { startNumber: number; startTime?: number } | undefined,
+): Values {
+  const startNumber = registration?.startNumber ?? late?.startNumber;
+  const startTime = registration?.startTime ?? late?.startTime;
   return {
     firstName: registration?.firstName ?? '',
     lastName: registration?.lastName ?? '',
@@ -58,9 +68,8 @@ function initialValues(registration: RegistrationView | undefined): Values {
     contact: registration?.contact ?? '',
     transponderCode: registration?.transponderCode ?? '',
     participationStatus: registration?.participationStatus ?? 'ok',
-    startNumber: registration?.startNumber === undefined ? '' : String(registration.startNumber),
-    startTime:
-      registration?.startTime === undefined ? '' : toLocalInputValue(registration.startTime, true),
+    startNumber: startNumber === undefined ? '' : String(startNumber),
+    startTime: startTime === undefined ? '' : toLocalInputValue(startTime, true),
     consent: false,
   };
 }
@@ -75,7 +84,7 @@ function isRealDate(value: string): boolean {
 }
 
 /** The same rules as the public form (Req 4.2), worded in the active language. */
-function validate(t: Translate, values: Values, creating: boolean): FieldErrors {
+function validate(t: Translate, values: Values, creating: boolean, late: boolean): FieldErrors {
   const errors: Record<string, string> = {};
   const required = t('admin.common.fieldErrors.required');
   const text = (field: 'firstName' | 'lastName' | 'contact', max: number) => {
@@ -94,7 +103,7 @@ function validate(t: Translate, values: Values, creating: boolean): FieldErrors 
   if (values.transponderCode.trim().length > 100) {
     errors['transponderCode'] = t('admin.common.fieldErrors.tooLong', { max: 100 });
   }
-  if (!creating) {
+  if (!creating || late) {
     if (values.startNumber.trim() !== '') {
       const number = parseWholeNumber(values.startNumber);
       if (number === undefined) errors['startNumber'] = t('admin.common.fieldErrors.integer');
@@ -103,7 +112,8 @@ function validate(t: Translate, values: Values, creating: boolean): FieldErrors 
     if (values.startTime !== '' && fromLocalInputValue(values.startTime) === undefined) {
       errors['startTime'] = t('admin.common.fieldErrors.dateTime');
     }
-  } else if (!values.consent) {
+  }
+  if (creating && !values.consent) {
     errors['consent'] = t('admin.registrations.form.consentRequired');
   }
   return errors;
@@ -177,6 +187,7 @@ function registrationProblems(
 export function RegistrationDialog({
   eventId,
   registration,
+  late,
   registrations,
   onClose,
   onSaved,
@@ -187,7 +198,9 @@ export function RegistrationDialog({
   const formId = `${prefix}-form`;
   const idOf = (field: string) => `${prefix}-${field}`;
   const creating = registration === undefined;
-  const [values, setValues] = useState<Values>(() => initialValues(registration));
+  /** Adding at the venue: the start number and start time are part of the form (roadmap 2.5). */
+  const lateEntry = creating && late !== undefined;
+  const [values, setValues] = useState<Values>(() => initialValues(registration, late));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [general, setGeneral] = useState<string[]>([]);
   const [attempts, setAttempts] = useState(0);
@@ -221,7 +234,7 @@ export function RegistrationDialog({
   const submit = async (submitted: FormEvent) => {
     submitted.preventDefault();
     setAttempts((n) => n + 1);
-    const found = validate(t, values, creating);
+    const found = validate(t, values, creating, lateEntry);
     if (Object.keys(found).length > 0) {
       setErrors(found);
       setGeneral([]);
@@ -233,6 +246,8 @@ export function RegistrationDialog({
     try {
       if (registration === undefined) {
         const code = values.transponderCode.trim();
+        const startNumber = lateEntry ? parseWholeNumber(values.startNumber) : undefined;
+        const startTime = lateEntry ? fromLocalInputValue(values.startTime) : undefined;
         onSaved(
           await api.registrations.create(eventId, {
             firstName: values.firstName.trim(),
@@ -242,6 +257,8 @@ export function RegistrationDialog({
             contact: values.contact.trim(),
             consent: true,
             ...(code !== '' ? { transponderCode: code } : {}),
+            ...(startNumber !== undefined ? { startNumber } : {}),
+            ...(startTime !== undefined ? { startTime } : {}),
           }),
         );
       } else {
@@ -266,7 +283,11 @@ export function RegistrationDialog({
       open
       onClose={onClose}
       title={t(
-        creating ? 'admin.registrations.form.createTitle' : 'admin.registrations.form.editTitle',
+        lateEntry
+          ? 'admin.registrations.form.lateTitle'
+          : creating
+            ? 'admin.registrations.form.createTitle'
+            : 'admin.registrations.form.editTitle',
       )}
       footer={
         <>
@@ -329,16 +350,20 @@ export function RegistrationDialog({
               set('consent', changed.target.checked);
             }}
           />
-        ) : (
+        ) : null}
+        {creating && !lateEntry ? null : (
           <>
-            <Select
-              label={labels['participationStatus']}
-              options={PARTICIPATION_STATUSES.map((value) => ({
-                value,
-                label: t(`enums.participationStatuses.${value}`),
-              }))}
-              {...field('participationStatus')}
-            />
+            {lateEntry ? <p>{t('admin.registrations.form.lateHint')}</p> : null}
+            {creating ? null : (
+              <Select
+                label={labels['participationStatus']}
+                options={PARTICIPATION_STATUSES.map((value) => ({
+                  value,
+                  label: t(`enums.participationStatuses.${value}`),
+                }))}
+                {...field('participationStatus')}
+              />
+            )}
             <TextField
               label={labels['startNumber']}
               type="number"

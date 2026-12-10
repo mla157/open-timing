@@ -13,6 +13,12 @@
   background: var(--color-overlay);
 }
 
+/* A drawer fills the height at the inline end of the screen, for inspecting one entry. */
+.dialog-overlay--drawer {
+  justify-content: flex-end;
+  padding: 0;
+}
+
 .dialog {
   display: flex;
   flex-direction: column;
@@ -24,6 +30,15 @@
   background: var(--color-bg);
   color: var(--color-text);
   box-shadow: var(--shadow-2);
+}
+
+.dialog--drawer {
+  max-width: 42rem;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  border-block: 0;
+  border-inline-end: 0;
 }
 
 .dialog__header {

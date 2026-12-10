@@ -96,6 +96,11 @@ export interface OfflineQueue {
   reportConnectivity(reachable: boolean): void;
   /** The oldest `limit` records that are not acknowledged yet, in recording order. */
   listPending(limit?: number): Promise<QueuedRecord[]>;
+  /**
+   * Removes a record that the server has not acknowledged yet (undo of the last record).
+   * Resolves false when the record is no longer in the queue (already uploaded, for example).
+   */
+  discard(recordIdentifier: string): Promise<boolean>;
   /** Resolves when no upload run is in progress (waiting retries do not count). */
   idle(): Promise<void>;
 }
@@ -510,6 +515,16 @@ export function createOfflineQueue(options: OfflineQueueOptions): OfflineQueue {
     },
 
     listPending: (limit = 100) => storage.peek(scope, limit),
+
+    async discard(recordIdentifier) {
+      // Read the whole queue of the scope: the record can be anywhere in it, not only at the front.
+      const records = await storage.peek(scope, Number.MAX_SAFE_INTEGER);
+      const found = records.find((record) => record.recordIdentifier === recordIdentifier);
+      if (found === undefined) return false;
+      await storage.remove([found.sequence]);
+      await refreshPending();
+      return true;
+    },
 
     async idle() {
       while (runPromise !== undefined) await runPromise;

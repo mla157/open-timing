@@ -33,9 +33,11 @@ export const eventSchema = {
     maxRecordsPerNumber: { type: 'integer' },
     syncThresholdMs: { type: 'integer' },
     transponderIntervalMs: { type: 'integer' },
+    transponderCodeLength: { type: 'integer' },
     hasAccessPassword: { type: 'boolean' },
     certificatesEnabled: { type: 'boolean' },
     certificateTemplate: { type: 'string' },
+    certificateLayout: { type: 'string' },
     abbreviateNames: { type: 'boolean' },
     resultsPublished: { type: 'boolean' },
     emailConfirmationEnabled: { type: 'boolean' },
@@ -90,6 +92,9 @@ export const organizerRegistrationBodySchema = {
   properties: {
     ...formSchema.properties,
     transponderCode: { type: 'string', minLength: 1, maxLength: 100, pattern: '\\S' },
+    // A late entry at the venue gets its start number and start time right away (roadmap 2.5).
+    startNumber: { type: 'integer', minimum: 1 },
+    startTime: { type: 'integer' },
   },
 } as const;
 

@@ -3,6 +3,7 @@ import { Alert } from '../../components/Alert';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
 import { useI18n } from '../../i18n';
+import { hapticsSupported, vibrate } from './haptics';
 import { DEFAULT_RECORDING_KEY, isValidRecordingKey } from './input';
 import type { TimekeepingSettings } from './settings';
 import type { SoundPlayer } from './sound';
@@ -100,29 +101,81 @@ export function SettingsPanel({
       {stored ? null : (
         <Alert variant="warning">{t('timekeeping.settings.storageUnavailable')}</Alert>
       )}
-      <Checkbox
-        label={t('timekeeping.settings.beep')}
-        checked={settings.beepOnRecord}
-        onChange={(event) => {
-          onChange({ beepOnRecord: event.target.checked });
-          if (event.target.checked) {
-            // Browsers allow sound after a click; this also lets the timekeeper hear the beep.
+      <div className="timekeeping-settings__option">
+        <Checkbox
+          label={t('timekeeping.settings.beep')}
+          checked={settings.beepOnRecord}
+          onChange={(event) => {
+            onChange({ beepOnRecord: event.target.checked });
+            if (event.target.checked) {
+              // Browsers allow sound after a click; this also lets the timekeeper hear the beep.
+              sound.prepare();
+              sound.play('confirm');
+            }
+          }}
+        />
+        <Button
+          variant="secondary"
+          aria-label={t('timekeeping.settings.testNamed', {
+            what: t('timekeeping.settings.beep'),
+          })}
+          onClick={() => {
             sound.prepare();
             sound.play('confirm');
-          }
-        }}
-      />
-      <Checkbox
-        label={t('timekeeping.settings.warningSound')}
-        checked={settings.warningSound}
-        onChange={(event) => {
-          onChange({ warningSound: event.target.checked });
-          if (event.target.checked) {
+          }}
+        >
+          {t('timekeeping.settings.test')}
+        </Button>
+      </div>
+      <div className="timekeeping-settings__option">
+        <Checkbox
+          label={t('timekeeping.settings.warningSound')}
+          checked={settings.warningSound}
+          onChange={(event) => {
+            onChange({ warningSound: event.target.checked });
+            if (event.target.checked) {
+              sound.prepare();
+              sound.play('warning');
+            }
+          }}
+        />
+        <Button
+          variant="secondary"
+          aria-label={t('timekeeping.settings.testNamed', {
+            what: t('timekeeping.settings.warningSound'),
+          })}
+          onClick={() => {
             sound.prepare();
             sound.play('warning');
-          }
-        }}
-      />
+          }}
+        >
+          {t('timekeeping.settings.test')}
+        </Button>
+      </div>
+      <div className="timekeeping-settings__option">
+        <Checkbox
+          label={t('timekeeping.settings.haptic')}
+          hint={hapticsSupported() ? undefined : t('timekeeping.settings.hapticUnsupported')}
+          checked={settings.hapticOnRecord}
+          disabled={!hapticsSupported()}
+          onChange={(event) => {
+            onChange({ hapticOnRecord: event.target.checked });
+            if (event.target.checked) vibrate('confirm');
+          }}
+        />
+        <Button
+          variant="secondary"
+          disabled={!hapticsSupported()}
+          aria-label={t('timekeeping.settings.testNamed', {
+            what: t('timekeeping.settings.haptic'),
+          })}
+          onClick={() => {
+            vibrate('confirm');
+          }}
+        >
+          {t('timekeeping.settings.test')}
+        </Button>
+      </div>
       <Checkbox
         label={t('timekeeping.settings.countdown')}
         checked={settings.countdown}

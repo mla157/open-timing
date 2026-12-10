@@ -387,6 +387,27 @@ function suite(kind: DbKind, skip: boolean): void {
         expect(unassigned.json().records).toHaveLength(3);
       });
 
+      it('flags transponder reads whose code length differs from the reader setting', async () => {
+        const { createEvent, upload, rec, call, keeper } = await setup();
+        const event = await createEvent({ transponderCodeLength: 8 });
+        const res = await upload(event['id'], [
+          rec('ok', { type: 'finish', source: 'transponder', transponderCode: 'ABCD1234' }),
+          rec('short', {
+            type: 'finish',
+            source: 'transponder',
+            transponderCode: 'ABCD',
+            deviceTapMs: T0 + 9000,
+          }),
+        ]);
+        expect(res.json()).toMatchObject({ stored: 2 });
+        const records = (
+          await call('GET', `/api/events/${event['id']}/time-records`, keeper.cookie)
+        ).json().records as Json[];
+        const byId = Object.fromEntries(records.map((r) => [r['recordIdentifier'], r]));
+        expect(byId['ok'].flaggedForReview).toBe(false);
+        expect(byId['short'].flaggedForReview).toBe(true);
+      });
+
       it('enforces roles and event grants (Req 10.8)', async () => {
         const { createEvent, upload, rec, call, stranger, other, org, admin } = await setup();
         const event = await createEvent();

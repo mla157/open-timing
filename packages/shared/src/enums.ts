@@ -42,3 +42,11 @@ export type Role = (typeof ROLES)[number];
 /** Result status derived from records and participation status (Req 5.7, 5.8). */
 export const RESULT_STATUSES = ['ok', 'incomplete', 'DNS', 'DNF', 'DSQ'] as const;
 export type ResultStatus = (typeof RESULT_STATUSES)[number];
+
+/** How a series turns per-event ranks into points (lower is better). */
+export const SERIES_SCORINGS = ['sum', 'best_of'] as const;
+export type SeriesScoring = (typeof SERIES_SCORINGS)[number];
+
+/** Orientation of the printed certificate (roadmap 3.4). */
+export const CERTIFICATE_LAYOUTS = ['landscape', 'portrait'] as const;
+export type CertificateLayout = (typeof CERTIFICATE_LAYOUTS)[number];

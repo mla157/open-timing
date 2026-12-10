@@ -646,6 +646,38 @@ function suite(kind: DbKind, skip: boolean): void {
         expect((await call('GET', url, keeper)).status).toBe(403);
       });
 
+      it('prints portrait certificates when the event asks for it (roadmap 3.4)', async () => {
+        const { createEvent, call, org } = await setup();
+        const { eventId } = await createEvent();
+        const pdfUrl = `/api/events/${eventId}/certificates.pdf`;
+        const landscape = (await PDFDocument.load((await call('GET', pdfUrl, org)).raw))
+          .getPage(0)
+          .getSize();
+        // Landscape is the historical default.
+        expect(landscape.width).toBeGreaterThan(landscape.height);
+
+        const patched = await call('PATCH', `/api/events/${eventId}`, org, {
+          certificateLayout: 'portrait',
+        });
+        expect(patched.status).toBe(200);
+        expect(patched.json().event.certificateLayout).toBe('portrait');
+        const portrait = (await PDFDocument.load((await call('GET', pdfUrl, org)).raw))
+          .getPage(0)
+          .getSize();
+        expect(portrait.height).toBeGreaterThan(portrait.width);
+        expect(portrait.height).toBeCloseTo(841.89, 1);
+
+        const invalid = await call('PATCH', `/api/events/${eventId}`, org, {
+          certificateLayout: 'diagonal',
+        });
+        expect(invalid.status).toBe(400);
+        // null restores the default.
+        const cleared = await call('PATCH', `/api/events/${eventId}`, org, {
+          certificateLayout: null,
+        });
+        expect(cleared.json().event.certificateLayout).toBeUndefined();
+      });
+
       it('reports an event without ranked results', async () => {
         const { call, org } = await setup();
         const created = await call('POST', '/api/events', org, {

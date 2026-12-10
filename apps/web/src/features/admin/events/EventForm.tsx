@@ -1,3 +1,8 @@
+import {
+  findTransponderPreset,
+  matchTransponderPreset,
+  TRANSPONDER_PRESETS,
+} from '@open-timing/domain';
 import { AGE_BASES, TIME_RESOLUTIONS } from '@open-timing/shared';
 import { useId, useState, type FormEvent } from 'react';
 import { useApi, type EventView } from '../../../api';
@@ -11,6 +16,7 @@ import { TextArea } from '../../../components/TextArea';
 import { TextField } from '../../../components/TextField';
 import { useI18n } from '../../../i18n';
 import { summaryItems, serverProblems, type FieldErrors } from '../lib/field-errors';
+import { parseWholeNumber } from '../lib/numbers';
 import {
   emptyEventValues,
   toCreateInput,
@@ -24,6 +30,10 @@ export interface EventFormProps {
   mode: 'create' | 'edit';
   /** The saved event, in edit mode. */
   event?: EventView;
+  /** Pre-fills a create form, e.g. from an event template. Ignored in edit mode. */
+  initialValues?: EventValues;
+  /** Sent with the create request, so the server also creates the template's age groups. */
+  templateId?: string;
   /** Called with the answer of the server after the event was saved. */
   onSaved: (event: EventView) => void;
 }
@@ -32,12 +42,12 @@ export interface EventFormProps {
  * The event form (Req 2.1, 2.6, 3.6, 19.1): creates an event or edits one. Entries are checked
  * before they are sent, and the answer of the server names each invalid input.
  */
-export function EventForm({ mode, event, onSaved }: EventFormProps) {
+export function EventForm({ mode, event, initialValues, templateId, onSaved }: EventFormProps) {
   const { t } = useI18n();
   const api = useApi();
   const prefix = useId();
   const [values, setValues] = useState<EventValues>(() =>
-    event === undefined ? emptyEventValues() : valuesFromEvent(event),
+    event === undefined ? (initialValues ?? emptyEventValues()) : valuesFromEvent(event),
   );
   const [errors, setErrors] = useState<FieldErrors>({});
   const [general, setGeneral] = useState<string[]>([]);
@@ -68,7 +78,9 @@ export function EventForm({ mode, event, onSaved }: EventFormProps) {
     ageBasis: t('admin.events.form.ageBasis'),
     timeResolution: t('admin.events.form.timeResolution'),
     maxRecordsPerNumber: t('admin.events.form.maxRecordsPerNumber'),
+    transponderPreset: t('admin.events.form.transponderPreset'),
     transponderIntervalMs: t('admin.events.form.transponderIntervalMs'),
+    transponderCodeLength: t('admin.events.form.transponderCodeLength'),
     syncThresholdMs: t('admin.events.form.syncThresholdMs'),
     emailConfirmationEnabled: t('admin.events.form.emailConfirmation'),
     privacyNotice: t('admin.events.form.privacyNotice'),
@@ -96,7 +108,12 @@ export function EventForm({ mode, event, onSaved }: EventFormProps) {
         }
         onSaved(await api.events.update(event.id, patch));
       } else {
-        onSaved(await api.events.create(toCreateInput(values)));
+        onSaved(
+          await api.events.create({
+            ...toCreateInput(values),
+            ...(templateId !== undefined ? { templateId } : {}),
+          }),
+        );
       }
     } catch (error) {
       const problems = serverProblems(t, error);
@@ -214,6 +231,30 @@ export function EventForm({ mode, event, onSaved }: EventFormProps) {
             hint={t('admin.events.form.maxRecordsPerNumberHint')}
             {...text('maxRecordsPerNumber')}
           />
+          <Select
+            label={labels['transponderPreset']}
+            hint={t('admin.events.form.transponderPresetHint')}
+            placeholder={t('admin.events.form.transponderPresetCustom')}
+            options={TRANSPONDER_PRESETS.map((preset) => ({
+              value: preset.id,
+              label: preset.label,
+            }))}
+            value={
+              matchTransponderPreset(
+                parseWholeNumber(values.transponderIntervalMs),
+                parseWholeNumber(values.transponderCodeLength),
+              )?.id ?? ''
+            }
+            onChange={(changed) => {
+              const preset = findTransponderPreset(changed.target.value);
+              if (preset === undefined) return;
+              setValues((current) => ({
+                ...current,
+                transponderIntervalMs: String(preset.intervalMs),
+                transponderCodeLength: String(preset.codeLength),
+              }));
+            }}
+          />
           <TextField
             label={labels['transponderIntervalMs']}
             type="number"
@@ -222,6 +263,16 @@ export function EventForm({ mode, event, onSaved }: EventFormProps) {
             inputMode="numeric"
             hint={t('admin.events.form.transponderIntervalMsHint')}
             {...text('transponderIntervalMs')}
+          />
+          <TextField
+            label={labels['transponderCodeLength']}
+            type="number"
+            min={1}
+            max={100}
+            step={1}
+            inputMode="numeric"
+            hint={t('admin.events.form.transponderCodeLengthHint')}
+            {...text('transponderCodeLength')}
           />
           <TextField
             label={labels['syncThresholdMs']}

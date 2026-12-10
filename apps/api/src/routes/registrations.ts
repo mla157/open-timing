@@ -51,6 +51,12 @@ interface RegistrationFormBody {
   transponderCode?: string;
 }
 
+/** The organizer editor also takes a start number and start time (late entry, roadmap 2.5). */
+interface OrganizerRegistrationFormBody extends RegistrationFormBody {
+  startNumber?: number;
+  startTime?: number;
+}
+
 const publicEventSchema = {
   type: 'object',
   properties: {
@@ -168,10 +174,10 @@ export function registerRegistrationRoutes(app: FastifyInstance, ctx: AppContext
   );
 
   /** Counts every submission, valid or not, so invalid requests cannot be used to probe. */
-  const limitSubmissions = (request: FastifyRequest): Promise<void> => {
+  const limitSubmissions = async (request: FastifyRequest): Promise<void> => {
     const key = `registration:${request.ip}`;
-    const status = ctx.registrationLimiter.check(key);
-    const after = status.blocked ? status : ctx.registrationLimiter.recordFailure(key);
+    const status = await ctx.registrationLimiter.check(key);
+    const after = status.blocked ? status : await ctx.registrationLimiter.recordFailure(key);
     if (after.blocked) {
       const seconds = Math.max(
         1,
@@ -338,14 +344,14 @@ export function registerRegistrationRoutes(app: FastifyInstance, ctx: AppContext
     },
   );
 
-  app.post<{ Params: { eventId: string }; Body: RegistrationFormBody }>(
+  app.post<{ Params: { eventId: string }; Body: OrganizerRegistrationFormBody }>(
     '/api/events/:eventId/registrations',
     {
       preHandler: manage,
       schema: {
         tags: ['registrations'],
         summary:
-          'Add a registration (organizer). Same validation as the public form; ignores deadline and participant limit. A transponder code may be assigned.',
+          'Add a registration (organizer). Same validation as the public form; ignores deadline and participant limit. A transponder code, start number and start time may be assigned.',
         params: eventParams,
         body: organizerRegistrationBodySchema,
         response: { 201: registrationResponse, 404: errorResponseSchema, 409: errorResponseSchema },

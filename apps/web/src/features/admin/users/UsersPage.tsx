@@ -8,6 +8,8 @@ import { usePageTitle } from '../../../hooks/usePageTitle';
 import { describeError, useI18n } from '../../../i18n';
 import { useNotice } from '../lib/notice';
 import { LoadBoundary, useLoad } from '../lib/use-load';
+import { ImportUsersDialog } from './ImportUsersDialog';
+import { RoleOverview } from './RoleOverview';
 import { UserDialog } from './UserDialog';
 
 /**
@@ -22,6 +24,7 @@ export default function UsersPage() {
   usePageTitle(t('admin.users.title'));
   const { state, reload } = useLoad('users', () => api.users.list());
   const [dialog, setDialog] = useState<{ user?: PublicUser } | null>(null);
+  const [importing, setImporting] = useState(false);
   const [deactivating, setDeactivating] = useState<PublicUser | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -138,19 +141,30 @@ export default function UsersPage() {
         >
           {t('admin.users.add')}
         </Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setImporting(true);
+          }}
+        >
+          {t('admin.users.import.open')}
+        </Button>
       </div>
       {notice}
       <LoadBoundary state={state} onRetry={() => void reload()}>
         {(users) => (
-          <Table
-            caption={t('admin.users.caption')}
-            captionHidden
-            columns={columns}
-            rows={users}
-            getRowKey={(user) => user.id}
-            defaultSort={{ key: 'displayName', direction: 'ascending' }}
-            emptyMessage={t('admin.users.empty')}
-          />
+          <>
+            <Table
+              caption={t('admin.users.caption')}
+              captionHidden
+              columns={columns}
+              rows={users}
+              getRowKey={(user) => user.id}
+              defaultSort={{ key: 'displayName', direction: 'ascending' }}
+              emptyMessage={t('admin.users.empty')}
+            />
+            <RoleOverview users={users} />
+          </>
         )}
       </LoadBoundary>
 
@@ -167,6 +181,17 @@ export default function UsersPage() {
           }}
         />
       )}
+
+      {importing ? (
+        <ImportUsersDialog
+          onClose={() => {
+            setImporting(false);
+          }}
+          onImported={() => {
+            void reload();
+          }}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={deactivating !== null}

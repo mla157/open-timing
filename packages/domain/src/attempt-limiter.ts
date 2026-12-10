@@ -2,6 +2,11 @@
 
 export type Clock = () => number;
 
+/** Default sliding window of a limiter. */
+export const ATTEMPT_WINDOW_MS = 10 * 60 * 1000;
+/** Default lockout duration of a limiter. */
+export const ATTEMPT_LOCKOUT_MS = 10 * 60 * 1000;
+
 export interface AttemptLimiterOptions {
   /** Failures strictly above this count within the window trigger a lockout. Default 5. */
   maxFailures?: number;
@@ -19,6 +24,15 @@ export interface AttemptStatus {
   blockedUntil?: number;
 }
 
+/** Persistable state of one limiter key. */
+export interface AttemptLimiterState {
+  key: string;
+  /** Timestamps (epoch ms) of the failures still inside the window. */
+  failures: number[];
+  /** Epoch ms at which an active lockout ends. */
+  lockedUntil?: number;
+}
+
 export class AttemptLimiter {
   private readonly maxFailures: number;
   private readonly windowMs: number;
@@ -29,8 +43,8 @@ export class AttemptLimiter {
 
   constructor(options: AttemptLimiterOptions) {
     this.maxFailures = options.maxFailures ?? 5;
-    this.windowMs = options.windowMs ?? 10 * 60 * 1000;
-    this.lockoutMs = options.lockoutMs ?? 10 * 60 * 1000;
+    this.windowMs = options.windowMs ?? ATTEMPT_WINDOW_MS;
+    this.lockoutMs = options.lockoutMs ?? ATTEMPT_LOCKOUT_MS;
     this.now = options.now;
   }
 
@@ -65,5 +79,27 @@ export class AttemptLimiter {
   /** Clears failure history (e.g. after a successful login). Does not lift an active lockout. */
   recordSuccess(key: string): void {
     this.failures.delete(key);
+  }
+
+  /** The state of one key, for storing it. Undefined when nothing is recorded for it. */
+  stateOf(key: string): AttemptLimiterState | undefined {
+    const failures = this.failures.get(key) ?? [];
+    const lockedUntil = this.lockedUntil.get(key);
+    if (failures.length === 0 && lockedUntil === undefined) return undefined;
+    return {
+      key,
+      failures: [...failures],
+      ...(lockedUntil !== undefined ? { lockedUntil } : {}),
+    };
+  }
+
+  /** Replaces the recorded state, e.g. with what was stored before a restart. */
+  restore(states: Iterable<AttemptLimiterState>): void {
+    this.failures.clear();
+    this.lockedUntil.clear();
+    for (const state of states) {
+      if (state.failures.length > 0) this.failures.set(state.key, [...state.failures]);
+      if (state.lockedUntil !== undefined) this.lockedUntil.set(state.key, state.lockedUntil);
+    }
   }
 }

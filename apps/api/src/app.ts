@@ -5,32 +5,41 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AttemptLimiter } from '@open-timing/domain';
+import { AttemptLimiter, type AttemptLimiterOptions } from '@open-timing/domain';
 import fastifyCookie from '@fastify/cookie';
 import fastifySwagger from '@fastify/swagger';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { createBackup, pruneBackups } from './backup.js';
+import { PersistentAttemptLimiter, type AttemptLimiterLike } from './auth/limiter.js';
 import { resolveSession, SESSION_COOKIE } from './auth/sessions.js';
 import type { AppConfig } from './config.js';
 import type { AppContext } from './context.js';
 import { openDatabase } from './db/database.js';
-import { migrate } from './db/migrations.js';
+import { appliedMigrationIds, migrate, pendingMigrations } from './db/migrations.js';
 import { Store } from './db/repositories.js';
+import { ensureDemoData } from './demo.js';
 import { EventBus } from './events/event-bus.js';
 import { installErrorHandler } from './http/errors.js';
 import { createMailer, type Mailer } from './mailer.js';
+import { registerBackupRoutes } from './routes/backups.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerEventRoutes } from './routes/events.js';
 import { registerCertificateRoutes } from './routes/certificates.js';
+import { registerDemoRoutes } from './routes/demo.js';
 import { registerImportExportRoutes } from './routes/import-export.js';
 import { registerPrivacyRoutes } from './routes/privacy.js';
+import { registerPublicEventRoutes } from './routes/public-events.js';
 import { registerResultsRoutes } from './routes/results.js';
 import { REGISTRATION_RATE_LIMIT, registerRegistrationRoutes } from './routes/registrations.js';
+import { registerSeriesRoutes } from './routes/series.js';
 import { registerStartListRoutes } from './routes/start-list.js';
 import { registerStreamRoutes } from './routes/stream.js';
 import { registerTimeRecordRoutes } from './routes/time-records.js';
 import { registerHealthRoutes } from './routes/health.js';
+import { registerOpsRoutes } from './routes/ops.js';
 import { registerUserRoutes } from './routes/users.js';
+import { readApiVersion } from './version.js';
 
 export interface AppDeps {
   /** Use an existing, already migrated store (tests). The app then does not close it. */
@@ -45,28 +54,6 @@ export interface AppDeps {
 }
 
 const DEFAULT_SSE_HEARTBEAT_MS = 15_000;
-
-/**
- * Version reported in the OpenAPI document, read from the repository's `package.json`. The API
- * lives two directories below the root (`apps/api/{src,dist}`), both in the repository and in the
- * Docker image and release archive. The version is informational: never fail to start over it.
- */
-function readApiVersion(): string {
-  try {
-    const packageJson = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      '../../../package.json',
-    );
-    const parsed: unknown = JSON.parse(fs.readFileSync(packageJson, 'utf8'));
-    if (typeof parsed === 'object' && parsed !== null && 'version' in parsed) {
-      const version = (parsed as { version?: unknown }).version;
-      if (typeof version === 'string' && version !== '') return version;
-    }
-  } catch {
-    // Fall through to the placeholder below.
-  }
-  return '0.0.0';
-}
 
 const API_VERSION = readApiVersion();
 
@@ -95,6 +82,18 @@ export async function buildApp(config: AppConfig, deps: AppDeps = {}): Promise<F
       await owned.close();
     });
     try {
+      // Protect existing data before a migration changes the schema (Req 11.7). A brand-new
+      // database has nothing to lose, so it gets no backup.
+      const alreadyApplied = await appliedMigrationIds(owned.db);
+      const pending = await pendingMigrations(owned.db);
+      if (alreadyApplied.length > 0 && pending.length > 0 && config.backupGenerations > 0) {
+        const backup = await createBackup(owned.db, config.dataDir, now());
+        const removed = pruneBackups(config.dataDir, config.backupGenerations);
+        app.log.info(
+          { backup: backup.filename, removed },
+          'Database backup created before migration',
+        );
+      }
       const applied = await migrate(owned.db, undefined, now);
       if (applied.length > 0) app.log.info({ migrations: applied }, 'Database migrations applied');
     } catch (err) {
@@ -103,15 +102,24 @@ export async function buildApp(config: AppConfig, deps: AppDeps = {}): Promise<F
     }
   }
 
+  const makeLimiter = async (
+    options: Omit<AttemptLimiterOptions, 'now'>,
+  ): Promise<AttemptLimiterLike> =>
+    config.rateLimitStore === 'database'
+      ? PersistentAttemptLimiter.load({ ...options, now }, store.repos.rateLimits, (error) => {
+          app.log.error({ err: error }, 'Persisting rate limit failed');
+        })
+      : new AttemptLimiter({ ...options, now });
+
   const ctx: AppContext = {
     config,
     store,
     mailer: deps.mailer ?? createMailer(config.smtp, app.log),
     now,
-    loginLimiter: new AttemptLimiter({ now }),
-    resetLimiter: new AttemptLimiter({ now, maxFailures: 3 }),
-    registrationLimiter: new AttemptLimiter({ now, maxFailures: REGISTRATION_RATE_LIMIT }),
-    accessLimiter: new AttemptLimiter({ now }),
+    loginLimiter: await makeLimiter({}),
+    resetLimiter: await makeLimiter({ maxFailures: 3 }),
+    registrationLimiter: await makeLimiter({ maxFailures: REGISTRATION_RATE_LIMIT }),
+    accessLimiter: await makeLimiter({}),
     log: app.log,
     bus: deps.bus ?? new EventBus(),
     sseHeartbeatMs: deps.sseHeartbeatMs ?? DEFAULT_SSE_HEARTBEAT_MS,
@@ -120,6 +128,8 @@ export async function buildApp(config: AppConfig, deps: AppDeps = {}): Promise<F
   app.addHook('preClose', () => {
     ctx.bus.closeAll();
   });
+  // A demo instance always starts with the sandbox data, whatever a visitor did before.
+  if (config.demoMode) await ensureDemoData(ctx);
 
   installErrorHandler(app);
   await app.register(fastifyCookie);
@@ -157,6 +167,9 @@ export async function buildApp(config: AppConfig, deps: AppDeps = {}): Promise<F
   });
 
   registerHealthRoutes(app, ctx);
+  registerDemoRoutes(app, ctx);
+  registerOpsRoutes(app, ctx);
+  registerBackupRoutes(app, ctx);
   registerAuthRoutes(app, ctx);
   registerUserRoutes(app, ctx);
   registerEventRoutes(app, ctx);
@@ -166,18 +179,20 @@ export async function buildApp(config: AppConfig, deps: AppDeps = {}): Promise<F
   registerTimeRecordRoutes(app, ctx);
   registerStreamRoutes(app, ctx);
   registerResultsRoutes(app, ctx);
+  registerSeriesRoutes(app, ctx);
   registerCertificateRoutes(app, ctx);
   registerPrivacyRoutes(app, ctx);
+  registerPublicEventRoutes(app, ctx);
 
   app.get('/api/openapi.json', { schema: { hide: true } }, () => app.swagger());
 
-  // Version and revision for the page footer (public, no secrets).
+  // Version, revision and the operator's legal notice for the page footer (public, no secrets).
   app.get(
     '/api/meta',
     {
       schema: {
         tags: ['meta'],
-        summary: 'Version and revision of the running instance',
+        summary: 'Version, revision and legal notice of the running instance',
         response: {
           200: {
             type: 'object',
@@ -185,6 +200,8 @@ export async function buildApp(config: AppConfig, deps: AppDeps = {}): Promise<F
               version: { type: 'string' },
               /** Git commit of the build; absent outside Docker builds. */
               revision: { type: 'string', nullable: true },
+              /** Impressum details; null when the operator has not configured them. */
+              legal: { type: 'object', nullable: true, additionalProperties: true },
             },
           },
         },
@@ -193,9 +210,11 @@ export async function buildApp(config: AppConfig, deps: AppDeps = {}): Promise<F
     },
     () => ({
       version: API_VERSION,
-      ...(process.env['REVISION'] !== undefined && process.env['REVISION'] !== ''
-        ? { revision: process.env['REVISION'] }
-        : { revision: null }),
+      revision:
+        process.env['REVISION'] !== undefined && process.env['REVISION'] !== ''
+          ? process.env['REVISION']
+          : null,
+      legal: config.legal ?? null,
     }),
   );
 

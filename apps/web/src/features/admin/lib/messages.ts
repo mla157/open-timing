@@ -5,8 +5,10 @@ export const de = {
   nav: {
     label: 'Bereiche der Verwaltung',
     events: 'Veranstaltungen',
+    series: 'Serien',
     users: 'Benutzer',
     audit: 'Protokoll',
+    ops: 'Betrieb',
   },
   common: {
     loadFailed: 'Die Daten konnten nicht geladen werden.',
@@ -36,8 +38,10 @@ export const en: Translation<typeof de> = {
   nav: {
     label: 'Administration sections',
     events: 'Events',
+    series: 'Series',
     users: 'Users',
     audit: 'Audit log',
+    ops: 'Operations',
   },
   common: {
     loadFailed: 'The data could not be loaded.',

@@ -32,6 +32,7 @@ export default function ResultsPage() {
   const [busy, setBusy] = useState(false);
   const [unpublishAsk, setUnpublishAsk] = useState(false);
   const [removeAsk, setRemoveAsk] = useState(false);
+  const [notifyAsk, setNotifyAsk] = useState(false);
   const [abbreviate, setAbbreviate] = useState(event.abbreviateNames === true);
   const [password, setPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string>();
@@ -96,6 +97,26 @@ export default function ResultsPage() {
   const passwordLabel = t(
     event.hasAccessPassword ? 'admin.results.passwordNew' : 'admin.results.password',
   );
+
+  /** Emails the results link; the counts are shown whether some mails failed. */
+  const notify = async () => {
+    setBusy(true);
+    try {
+      const outcome = await api.results.notify(event.id);
+      show(
+        t('admin.results.notifySent', {
+          sent: outcome.sent,
+          skipped: outcome.skipped,
+          failed: outcome.failed,
+        }),
+        { variant: outcome.failed > 0 ? 'warning' : 'success' },
+      );
+    } catch (error) {
+      show(describeError(t, error), { variant: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="stack">
@@ -242,6 +263,29 @@ export default function ResultsPage() {
           >
             {t('admin.results.exportPdf')}
           </DownloadButton>
+          <DownloadButton
+            fallbackName={`results-${event.id}.xlsx`}
+            load={() => api.results.exportExcel(event.id, locale)}
+          >
+            {t('admin.results.exportExcel')}
+          </DownloadButton>
+        </div>
+      </section>
+
+      <section className="stack" aria-labelledby={`${prefix}-notify`}>
+        <h2 id={`${prefix}-notify`}>{t('admin.results.notifyHeading')}</h2>
+        <p>{t('admin.results.notifyText')}</p>
+        {event.resultsPublished ? null : <p>{t('admin.results.notifyUnpublished')}</p>}
+        <div>
+          <Button
+            variant="secondary"
+            disabled={busy || !event.resultsPublished}
+            onClick={() => {
+              setNotifyAsk(true);
+            }}
+          >
+            {t('admin.results.notifyAction')}
+          </Button>
         </div>
       </section>
 
@@ -279,6 +323,21 @@ export default function ResultsPage() {
         }}
       >
         <p>{t('admin.results.passwordRemoveBody')}</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={notifyAsk}
+        title={t('admin.results.notifyAskTitle')}
+        confirmLabel={t('admin.results.notifyAction')}
+        onConfirm={() => {
+          setNotifyAsk(false);
+          void notify();
+        }}
+        onCancel={() => {
+          setNotifyAsk(false);
+        }}
+      >
+        <p>{t('admin.results.notifyAskBody')}</p>
       </ConfirmDialog>
     </div>
   );

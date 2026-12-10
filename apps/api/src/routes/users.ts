@@ -1,5 +1,6 @@
 /** User management, per-event timekeeper grants, and the audit log (Req 10.1, 10.7, 10.8, 12.7). */
 import { randomBytes, randomUUID } from 'node:crypto';
+import { parseUserCsv } from '@open-timing/domain';
 import { ROLES, type Role } from '@open-timing/shared';
 import type { FastifyInstance } from 'fastify';
 import { audit } from '../audit.js';
@@ -489,19 +490,161 @@ export function registerUserRoutes(app: FastifyInstance, ctx: AppContext): void 
     },
   );
 
-  app.get<{ Querystring: { limit?: number; offset?: number } }>(
+  app.get(
+    '/api/users/grants',
+    {
+      preHandler: manage,
+      schema: {
+        tags: ['users'],
+        summary: 'All timekeeper grants with their event names (administrator)',
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              grants: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    userId: { type: 'string' },
+                    eventId: { type: 'string' },
+                    eventName: { type: 'string' },
+                    grantedAt: { type: 'integer' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    async () => ({ grants: await repos.eventGrants.listAll() }),
+  );
+
+  app.post<{ Body: { csv: string } }>(
+    '/api/users/import',
+    {
+      preHandler: manage,
+      schema: {
+        tags: ['users'],
+        summary:
+          'Create users from a CSV file (administrator): email, display_name, roles (`;` separated). Existing addresses are skipped; new users get an invitation email.',
+        body: {
+          type: 'object',
+          required: ['csv'],
+          additionalProperties: false,
+          properties: { csv: { type: 'string', minLength: 1, maxLength: 5 * 1024 * 1024 } },
+        },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              total: { type: 'integer' },
+              created: { type: 'integer' },
+              skipped: { type: 'integer' },
+              rejected: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    row: { type: 'integer' },
+                    line: { type: 'integer' },
+                    column: { type: 'string' },
+                    message: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          400: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const parsed = parseUserCsv(request.body.csv);
+      if (!parsed.ok) throw badRequest('invalid_csv', parsed.error);
+      const report = {
+        total: parsed.rows.length,
+        created: 0,
+        skipped: 0,
+        rejected: [...parsed.errors],
+      };
+      const invited: UserRow[] = [];
+      // Invited accounts cannot log in until the link is used; the placeholder is random
+      // and never shown. One hash is enough for all rows of this import.
+      const placeholderHash = await hashPassword(randomBytes(32).toString('hex'));
+      for (const row of parsed.rows) {
+        const email = normalizeEmail(row.email);
+        if ((await repos.users.findByEmail(email)) !== undefined) {
+          report.skipped += 1;
+          continue;
+        }
+        const user: UserRow = {
+          id: randomUUID(),
+          email,
+          displayName: row.displayName,
+          passwordHash: placeholderHash,
+          roles: row.roles,
+          active: true,
+          failedLoginCount: 0,
+          createdAt: ctx.now(),
+        };
+        try {
+          await repos.users.insert(user);
+        } catch {
+          // Another request created the address between the check and the insert.
+          report.skipped += 1;
+          continue;
+        }
+        report.created += 1;
+        invited.push(user);
+      }
+      await audit(ctx, {
+        entity: 'user',
+        entityId: 'import',
+        action: 'user.import',
+        userId: request.auth?.user.id,
+        details: {
+          created: report.created,
+          skipped: report.skipped,
+          rejected: report.rejected.length,
+        },
+      });
+      for (const user of invited) await sendResetEmail(ctx, user, 'invitation');
+      return report;
+    },
+  );
+
+  app.get<{
+    Querystring: {
+      limit?: number;
+      offset?: number;
+      entity?: string;
+      action?: string;
+      userId?: string;
+      from?: number;
+      to?: number;
+      q?: string;
+    };
+  }>(
     '/api/audit-log',
     {
       preHandler: manage,
       schema: {
         tags: ['audit'],
-        summary: 'Audit log, newest first (administrator)',
+        summary: 'Audit log, newest first (administrator), optionally filtered',
         querystring: {
           type: 'object',
           additionalProperties: false,
           properties: {
             limit: { type: 'integer', minimum: 1, maximum: 500, default: 100 },
             offset: { type: 'integer', minimum: 0, default: 0 },
+            entity: { type: 'string', minLength: 1, maxLength: 100 },
+            action: { type: 'string', minLength: 1, maxLength: 100 },
+            userId: { type: 'string', minLength: 1, maxLength: 100 },
+            from: { type: 'integer', minimum: 0 },
+            to: { type: 'integer', minimum: 0 },
+            q: { type: 'string', minLength: 1, maxLength: 200 },
           },
         },
         response: {
@@ -530,11 +673,20 @@ export function registerUserRoutes(app: FastifyInstance, ctx: AppContext): void 
         },
       },
     },
-    async (request) => ({
-      entries: await repos.audit.list({
-        limit: request.query.limit ?? 100,
-        offset: request.query.offset ?? 0,
-      }),
-    }),
+    async (request) => {
+      const { limit, offset, entity, action, userId, from, to, q } = request.query;
+      return {
+        entries: await repos.audit.list({
+          limit: limit ?? 100,
+          offset: offset ?? 0,
+          ...(entity !== undefined ? { entity } : {}),
+          ...(action !== undefined ? { action } : {}),
+          ...(userId !== undefined ? { userId } : {}),
+          ...(from !== undefined ? { from } : {}),
+          ...(to !== undefined ? { to } : {}),
+          ...(q !== undefined ? { q } : {}),
+        }),
+      };
+    },
   );
 }

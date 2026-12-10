@@ -286,6 +286,19 @@ html[data-outdoor='true'] .timekeeping-action {
 .timekeeping-records__type {
   font-weight: 600;
 }
+.timekeeping-records__suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  outline: var(--border-width) solid var(--color-border);
+}
+.timekeeping-records__suggestion p {
+  margin: 0;
+}
 .timekeeping-badge {
   display: inline-block;
   margin-inline-end: var(--space-1);
@@ -299,6 +312,16 @@ html[data-outdoor='true'] .timekeeping-action {
 /* --- settings ---------------------------------------------------------------------------- */
 .timekeeping-settings > * + * {
   margin-top: var(--space-3);
+}
+.timekeeping-settings__option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+.timekeeping-settings__option > :first-child {
+  flex: 1 1 12rem;
 }
 .timekeeping-settings__key > * + *,
 .timekeeping-settings__list > * + * {

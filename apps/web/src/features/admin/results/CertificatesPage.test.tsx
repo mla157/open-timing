@@ -548,3 +548,19 @@ describe('combined PDF (Req 9.8)', () => {
     expect(created).toHaveLength(0);
   });
 });
+
+describe('certificate format (roadmap 3.4)', () => {
+  it('saves the orientation of the certificate', async () => {
+    const user = userEvent.setup();
+    const { handlers, state } = setup();
+    const { calls } = renderAdmin(ROUTE, handlers);
+    await heading();
+    await user.selectOptions(screen.getByLabelText('Ausrichtung'), 'portrait');
+    await user.click(section('Format').getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Das Format wurde gespeichert.')).toBeTruthy();
+    expect(state.event.certificateLayout).toBe('portrait');
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({
+      certificateLayout: 'portrait',
+    });
+  });
+});

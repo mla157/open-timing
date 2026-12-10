@@ -1,6 +1,7 @@
 import type {
   AgeBasis,
   AssignmentStatus,
+  CertificateLayout,
   EventType,
   Gender,
   GenderFilter,
@@ -9,6 +10,7 @@ import type {
   RecordType,
   ResultStatus,
   Role,
+  SeriesScoring,
   TimeResolution,
 } from './enums.js';
 
@@ -37,9 +39,13 @@ export interface Event {
   maxRecordsPerNumber?: number;
   syncThresholdMs: Ms;
   transponderIntervalMs?: Ms;
+  /** Expected number of characters of a transponder code (roadmap 5.3). */
+  transponderCodeLength?: number;
   accessPasswordHash?: string;
   certificatesEnabled: boolean;
   certificateTemplate?: string;
+  /** Orientation of the certificate PDF. Absent: landscape (the historical layout). */
+  certificateLayout?: CertificateLayout;
   resultsPublished: boolean;
   emailConfirmationEnabled: boolean;
   privacyNotice: string;
@@ -56,6 +62,45 @@ export interface AgeGroup {
   minValue: number;
   /** Age or birth year, depending on the event's age basis. Inclusive. */
   maxValue: number;
+}
+
+/** One age group of an event template (no ids: they are created with the event). */
+export interface EventTemplateAgeGroup {
+  name: string;
+  genderFilter: GenderFilter;
+  minValue: number;
+  maxValue: number;
+}
+
+/**
+ * Settings an event template carries (roadmap 4.6): the form fields and timing presets that a
+ * new event can start from. Name, date, place, deadline and the open/published state stay with
+ * the new event.
+ */
+export interface EventTemplateSettings {
+  type: EventType;
+  ageBasis: AgeBasis;
+  timeResolution: TimeResolution;
+  startInterval?: Ms;
+  maxRecordsPerNumber?: number;
+  syncThresholdMs: Ms;
+  transponderIntervalMs?: Ms;
+  transponderCodeLength?: number;
+  participantLimit?: number;
+  certificatesEnabled: boolean;
+  abbreviateNames?: boolean;
+  emailConfirmationEnabled: boolean;
+  privacyNotice: string;
+}
+
+/** A saved event template of an organizer. */
+export interface EventTemplate {
+  id: string;
+  ownerId: string;
+  name: string;
+  settings: EventTemplateSettings;
+  ageGroups: EventTemplateAgeGroup[];
+  createdAt: Ms;
 }
 
 export interface Registration {
@@ -139,6 +184,22 @@ export interface User {
 export interface EventGrant {
   userId: string;
   eventId: string;
+}
+
+/**
+ * A championship over several events. The ranking is computed on demand from the events'
+ * results; see `docs/spec/series-ranking.md`.
+ */
+export interface Series {
+  id: string;
+  ownerId: string;
+  name: string;
+  /** `sum` adds every scored rank, `best_of` only the best ones. Lower is better. */
+  scoring: SeriesScoring;
+  /** How many ranks count for `best_of`; absent for `sum`. */
+  bestOf?: number;
+  /** Minimum number of scored events for a participant to be ranked. */
+  minEvents: number;
 }
 
 /** Payload of the self-registration form and organizer registration editor. */

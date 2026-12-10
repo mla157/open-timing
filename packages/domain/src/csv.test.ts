@@ -4,7 +4,10 @@ import { GENDERS, PARTICIPATION_STATUSES } from '@open-timing/shared';
 import {
   REGISTRATION_CSV_COLUMNS,
   parseRegistrationCsv,
+  parseUserCsv,
   printRegistrationCsv,
+  readRegistrationCsvHeader,
+  suggestRegistrationCsvMapping,
   type RegistrationCsvRow,
 } from './csv.js';
 
@@ -128,6 +131,85 @@ describe('Registration CSV', () => {
   });
 });
 
+describe('Registration CSV column mapping (roadmap 5.2)', () => {
+  it('reads the header row of any file', () => {
+    expect(readRegistrationCsvHeader('Vorname;Nachname\nA;B\n')).toEqual({
+      ok: true,
+      columns: ['Vorname;Nachname'],
+    });
+    expect(readRegistrationCsvHeader('first_name,last_name,club\nA,B,C\n')).toEqual({
+      ok: true,
+      columns: ['first_name', 'last_name', 'club'],
+    });
+    expect(readRegistrationCsvHeader('').ok).toBe(false);
+    expect(readRegistrationCsvHeader(new Uint8Array([0xff, 0xfe])).ok).toBe(false);
+  });
+
+  it('suggests a mapping from documented names, aliases and translations', () => {
+    expect(
+      suggestRegistrationCsvMapping([
+        'Vorname',
+        'Nachname',
+        'Geburtsdatum',
+        'Geschlecht',
+        'E-Mail',
+        'Startnummer',
+        'Chip',
+        'Verein',
+      ]),
+    ).toEqual({
+      first_name: 'Vorname',
+      last_name: 'Nachname',
+      birth_date: 'Geburtsdatum',
+      gender: 'Geschlecht',
+      contact: 'E-Mail',
+      start_number: 'Startnummer',
+      transponder_code: 'Chip',
+    });
+    expect(suggestRegistrationCsvMapping(['first name', 'last-name', 'dob'])).toEqual({
+      first_name: 'first name',
+      last_name: 'last-name',
+      birth_date: 'dob',
+    });
+  });
+
+  it('parses a file with foreign column names and ignores unmapped columns', () => {
+    const text = [
+      'Vorname,Nachname,Geburtsdatum,Geschlecht,E-Mail,Verein,Lizenz',
+      'Anna,One,1990-01-01,female,anna@example.org,Club,123',
+      'Ben,Two,1985-05-05,male,ben@example.org,Club,456',
+    ].join('\n');
+    const header = readRegistrationCsvHeader(text);
+    if (!header.ok) throw new Error(header.error);
+    const res = parseRegistrationCsv(text, {
+      mapping: suggestRegistrationCsvMapping(header.columns),
+    });
+    if (!res.ok) throw new Error(res.error);
+    expect(res.errors).toEqual([]);
+    expect(res.rows.map((r) => r.firstName)).toEqual(['Anna', 'Ben']);
+  });
+
+  it('rejects a mapping with an unknown target, a duplicated source or a missing file column', () => {
+    const text = 'first_name,last_name\nA,B\n';
+    const reject = (mapping: Record<string, string>) => {
+      const res = parseRegistrationCsv(text, { mapping });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.error.length).toBeGreaterThan(0);
+    };
+    reject({ nope: 'first_name' });
+    reject({ first_name: 'first_name', last_name: 'first_name' });
+    reject({ first_name: 'given_name' });
+  });
+
+  it('still requires all mandatory columns when a mapping is used', () => {
+    const res = parseRegistrationCsv('first_name,last_name\nA,B\n', {
+      mapping: { first_name: 'first_name', last_name: 'last_name' },
+    });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error).toMatch(/birth_date/);
+  });
+});
+
 describe('Feature: open-timing, Property 14: Registration CSV round-trip', () => {
   it('parsing the printed CSV and printing again yields an equivalent registration set', () => {
     fc.assert(
@@ -184,5 +266,39 @@ describe('Feature: open-timing, Property 15: Invalid CSV is rejected', () => {
       }),
       { numRuns: 100 },
     );
+  });
+});
+
+describe('parseUserCsv (roadmap 4.4)', () => {
+  it('parses valid rows and reports invalid ones by row and column', () => {
+    const parsed = parseUserCsv(
+      [
+        'email,display_name,roles',
+        'ada@example.org,Ada Admin,administrator',
+        'tim@example.org,Tim Zeit, organizer ; timekeeper ',
+        'broken@example.org,Broken,root',
+        'not-an-email,Nameless,organizer',
+        'dup@example.org,Dup,organizer;organizer',
+      ].join('\n'),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.rows).toEqual([
+      { email: 'ada@example.org', displayName: 'Ada Admin', roles: ['administrator'] },
+      { email: 'tim@example.org', displayName: 'Tim Zeit', roles: ['organizer', 'timekeeper'] },
+      { email: 'dup@example.org', displayName: 'Dup', roles: ['organizer'] },
+    ]);
+    expect(parsed.errors.map((error) => [error.row, error.column])).toEqual([
+      [3, 'roles'],
+      [4, 'email'],
+    ]);
+  });
+
+  it('rejects a file with missing or unknown headers as a whole', () => {
+    expect(parseUserCsv('email,display_name\nada@example.org,Ada')).toMatchObject({ ok: false });
+    expect(parseUserCsv('email,display_name,password\nada@example.org,Ada,x')).toMatchObject({
+      ok: false,
+    });
+    expect(parseUserCsv('email,display_name,roles')).toMatchObject({ ok: true, rows: [] });
   });
 });

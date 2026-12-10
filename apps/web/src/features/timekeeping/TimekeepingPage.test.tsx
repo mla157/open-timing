@@ -544,6 +544,107 @@ describe('acoustic signal (Req 17.15)', () => {
       ).checked,
     ).toBe(true);
   });
+
+  it('plays each sound from its test button without switching it on', async () => {
+    const user = userEvent.setup();
+    const page = await openReady();
+    await user.click(
+      screen.getByRole('button', { name: 'Signalton bei jeder erfassten Zeit testen' }),
+    );
+    expect(page.sound.play).toHaveBeenLastCalledWith('confirm');
+    await user.click(
+      screen.getByRole('button', { name: 'Warnton bei unbekannter Startnummer testen' }),
+    );
+    expect(page.sound.play).toHaveBeenLastCalledWith('warning');
+    expect(
+      (
+        screen.getByRole('checkbox', {
+          name: 'Signalton bei jeder erfassten Zeit',
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(false);
+  });
+});
+
+describe('haptic feedback (roadmap 2.7)', () => {
+  const installVibrate = () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vibrate });
+    return vibrate;
+  };
+  afterEach(() => {
+    delete (navigator as { vibrate?: unknown }).vibrate;
+  });
+
+  it('offers vibration only when the device supports it', async () => {
+    await openReady();
+    expect(
+      (
+        screen.getByRole('checkbox', {
+          name: 'Vibration bei jeder erfassten Zeit',
+        }) as HTMLInputElement
+      ).disabled,
+    ).toBe(true);
+    expect(screen.getByText('Dieses Gerät kann nicht vibrieren.')).toBeTruthy();
+  });
+
+  it('vibrates for a recorded time and keeps the choice on the device', async () => {
+    const vibrate = installVibrate();
+    const user = userEvent.setup();
+    const page = await openReady();
+    await user.click(screen.getByRole('checkbox', { name: 'Vibration bei jeder erfassten Zeit' }));
+    expect(vibrate).toHaveBeenCalledWith(50);
+    vibrate.mockClear();
+    await user.keyboard('{F5}');
+    await waitFor(() => {
+      expect(vibrate).toHaveBeenCalledWith(50);
+    });
+    expect(JSON.parse(page.settings.data.get(SETTINGS_STORAGE_KEY) ?? '{}')).toMatchObject({
+      hapticOnRecord: true,
+    });
+  });
+});
+
+describe('undo the last record (roadmap 2.8)', () => {
+  it('discards a record that still waits for upload', async () => {
+    const user = userEvent.setup();
+    const page = await openReady();
+    page.server.uploadFailure = { status: 500, error: 'internal_error' };
+    await user.keyboard('{F5}');
+    await within(region('Zeiten')).findByText('Wartet auf Upload');
+    await user.click(screen.getByRole('button', { name: 'Letzte Zeit rückgängig machen' }));
+    await waitFor(() => {
+      expect(within(region('Zeiten')).queryByText('Wartet auf Upload')).toBeNull();
+    });
+    expect(screen.getByText('Noch keine Zeit auf diesem Gerät erfasst.')).toBeTruthy();
+    expect(screen.getByText('Alle Zeiten sind hochgeladen.')).toBeTruthy();
+  });
+
+  it('deletes an uploaded record on the server, where the deletion is audited', async () => {
+    const user = userEvent.setup();
+    const page = await openReady({
+      handlers: {
+        'DELETE /api/events/e1/time-records/*': {
+          body: {
+            record: serverRecord({ id: 'srv-1', recordIdentifier: 'gone', deleted: true }),
+          },
+        },
+      },
+    });
+    await user.keyboard('{F5}');
+    await waitFor(() => {
+      expect(page.server.uploads).toHaveLength(1);
+    });
+    await screen.findByText('Alle Zeiten sind hochgeladen.');
+    await user.click(screen.getByRole('button', { name: 'Letzte Zeit rückgängig machen' }));
+    await waitFor(() => {
+      expect(page.calls.some((call) => call.method === 'DELETE')).toBe(true);
+    });
+    expect(page.calls.find((call) => call.method === 'DELETE')?.path).toBe(
+      '/api/events/e1/time-records/srv-1',
+    );
+    expect(screen.getByText('Noch keine Zeit auf diesem Gerät erfasst.')).toBeTruthy();
+  });
 });
 
 describe('outdoor mode (Req 20.1, 20.5, 20.6)', () => {
@@ -1003,6 +1104,122 @@ describe('assigning unassigned records (Req 5.3, 17.8)', () => {
     await user.keyboard('{F5}');
     await within(region('Zeiten')).findByText('Wartet auf Upload');
     expect(within(region('Zeiten')).queryByRole('button', { name: /zuordnen/ })).toBeNull();
+  });
+});
+
+describe('start suggestion for unassigned start records (roadmap 2.1)', () => {
+  const scheduled = [
+    { ...ANNA, startTime: START_OF_DAY + 60_000 },
+    { ...BEN, startTime: START_OF_DAY + 120_000 },
+  ];
+  const unassignedStart = (time: number) =>
+    serverRecord({ id: 's1', recordIdentifier: 'u1', type: 'start', effectiveTimeMs: time });
+
+  it('suggests the nearest scheduled participant and assigns with one tap', async () => {
+    const user = userEvent.setup();
+    const calls: unknown[] = [];
+    await openReady({
+      startList: scheduled,
+      records: [unassignedStart(START_OF_DAY + 70_000)],
+      handlers: {
+        'POST /api/events/e1/time-records/s1/assign': (request) => {
+          calls.push(request.body);
+          return {
+            body: {
+              record: serverRecord({
+                id: 's1',
+                recordIdentifier: 'u1',
+                type: 'start',
+                effectiveTimeMs: START_OF_DAY + 70_000,
+                registrationId: 'r1',
+                startNumber: 12,
+              }),
+            },
+          };
+        },
+      },
+    });
+    const list = region('Zeiten');
+    expect(
+      within(list).getByText(
+        `Vorschlag: Startnummer 12, Anna Muster (geplanter Start ${clockText(START_OF_DAY + 60_000, 0)}).`,
+      ),
+    ).toBeTruthy();
+    await user.click(
+      within(list).getByRole('button', {
+        name: `Vorschlag für die Zeit von ${clockText(START_OF_DAY + 70_000)} übernehmen`,
+      }),
+    );
+    await waitFor(() => {
+      expect(calls).toEqual([{ startNumber: 12 }]);
+    });
+    expect(within(list).getByText('Startnummer 12, Anna Muster')).toBeTruthy();
+    expect(screen.getByText(/Zeit zugeordnet: Startnummer 12, Anna Muster/)).toBeTruthy();
+  });
+
+  it('has no suggestion for finish records or records far from the schedule', async () => {
+    await openReady({
+      startList: scheduled,
+      records: [
+        serverRecord({
+          id: 's1',
+          recordIdentifier: 'u1',
+          type: 'finish',
+          effectiveTimeMs: START_OF_DAY + 60_000,
+        }),
+        serverRecord({
+          id: 's2',
+          recordIdentifier: 'u2',
+          type: 'start',
+          effectiveTimeMs: START_OF_DAY + 20 * 60_000,
+        }),
+      ],
+    });
+    expect(within(region('Zeiten')).queryByText(/Vorschlag/)).toBeNull();
+  });
+
+  it('leaves out participants who already started', async () => {
+    await openReady({
+      startList: scheduled,
+      records: [
+        serverRecord({
+          id: 's0',
+          recordIdentifier: 'started',
+          type: 'start',
+          effectiveTimeMs: START_OF_DAY + 59_000,
+          registrationId: 'r1',
+          startNumber: 12,
+        }),
+        unassignedStart(START_OF_DAY + 61_000),
+      ],
+    });
+    expect(
+      within(region('Zeiten')).getByText(/Vorschlag: Startnummer 7, Ben Beispiel/),
+    ).toBeTruthy();
+  });
+
+  it('falls back to the assign dialog with the number and the reason when one tap fails', async () => {
+    const user = userEvent.setup();
+    await openReady({
+      startList: scheduled,
+      records: [unassignedStart(START_OF_DAY + 70_000)],
+      handlers: {
+        'POST /api/events/e1/time-records/s1/assign': {
+          status: 500,
+          body: { error: 'internal_error', message: 'boom' },
+        },
+      },
+    });
+    await user.click(
+      within(region('Zeiten')).getByRole('button', { name: /Vorschlag für die Zeit/ }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Zeit zuordnen' });
+    expect(
+      (within(dialog).getByRole('textbox', { name: /Startnummer/ }) as HTMLInputElement).value,
+    ).toBe('12');
+    expect(
+      within(dialog).getByText('Es ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.'),
+    ).toBeTruthy();
   });
 });
 

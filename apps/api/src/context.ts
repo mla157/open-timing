@@ -1,5 +1,6 @@
-import type { AttemptLimiter, Principal } from '@open-timing/domain';
+import type { Principal } from '@open-timing/domain';
 import type { FastifyBaseLogger } from 'fastify';
+import type { AttemptLimiterLike } from './auth/limiter.js';
 import type { AppConfig } from './config.js';
 import type { Store, UserRow } from './db/repositories.js';
 import type { EventBus } from './events/event-bus.js';
@@ -12,13 +13,13 @@ export interface AppContext {
   /** Epoch milliseconds. Injectable for tests. */
   now: () => number;
   /** Failed logins per account (Req 10.5). */
-  loginLimiter: AttemptLimiter;
+  loginLimiter: AttemptLimiterLike;
   /** Password-reset requests per account; throttles email sending. */
-  resetLimiter: AttemptLimiter;
+  resetLimiter: AttemptLimiterLike;
   /** Public self-registration submissions per client address (Req 1, 12.2). */
-  registrationLimiter: AttemptLimiter;
+  registrationLimiter: AttemptLimiterLike;
   /** Failed results access password attempts per client address (Req 8.4). */
-  accessLimiter: AttemptLimiter;
+  accessLimiter: AttemptLimiterLike;
   log: FastifyBaseLogger;
   /** Fan-out of committed time record changes to SSE streams (Req 5.9). */
   bus: EventBus;

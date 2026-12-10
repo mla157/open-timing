@@ -54,6 +54,15 @@ export class EventBus {
     return n;
   }
 
+  /** Open subscribers per event id, for diagnostics. */
+  subscriberCounts(): Record<string, number> {
+    const counts: Record<string, number> = {};
+    for (const [eventId, set] of this.subscribers) {
+      if (set.size > 0) counts[eventId] = set.size;
+    }
+    return counts;
+  }
+
   /** Ends all streams, e.g. on server shutdown. */
   closeAll(): void {
     const all = [...this.subscribers.values()].flatMap((s) => [...s]);

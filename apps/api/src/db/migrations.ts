@@ -6,8 +6,13 @@
 import type { Database, Queryable } from './database.js';
 import {
   migrationStatements,
+  CERTIFICATE_LAYOUT_MIGRATION,
+  EVENT_TEMPLATES_MIGRATION,
+  RATE_LIMIT_MIGRATION,
   RESULTS_MIGRATION,
   schemaStatements,
+  SERIES_MIGRATION,
+  TRANSPONDER_CODE_LENGTH_MIGRATION,
   type Dialect,
 } from './schema.js';
 
@@ -24,13 +29,54 @@ export const MIGRATIONS: readonly Migration[] = [
     id: RESULTS_MIGRATION,
     statements: (dialect) => migrationStatements(RESULTS_MIGRATION, dialect),
   },
+  {
+    id: SERIES_MIGRATION,
+    statements: (dialect) => migrationStatements(SERIES_MIGRATION, dialect),
+  },
+  {
+    id: TRANSPONDER_CODE_LENGTH_MIGRATION,
+    statements: (dialect) => migrationStatements(TRANSPONDER_CODE_LENGTH_MIGRATION, dialect),
+  },
+  {
+    id: RATE_LIMIT_MIGRATION,
+    statements: (dialect) => migrationStatements(RATE_LIMIT_MIGRATION, dialect),
+  },
+  {
+    id: EVENT_TEMPLATES_MIGRATION,
+    statements: (dialect) => migrationStatements(EVENT_TEMPLATES_MIGRATION, dialect),
+  },
+  {
+    id: CERTIFICATE_LAYOUT_MIGRATION,
+    statements: (dialect) => migrationStatements(CERTIFICATE_LAYOUT_MIGRATION, dialect),
+  },
 ];
 
 const PG_MIGRATION_LOCK_ID = 727_274;
 
+const MIGRATION_TABLE_DDL =
+  'CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT NOT NULL PRIMARY KEY, applied_at BIGINT NOT NULL)';
+
 async function appliedIds(q: Queryable): Promise<Set<string>> {
   const rows = await q.all<{ id: string }>('SELECT id FROM schema_migrations');
   return new Set(rows.map((r) => r.id));
+}
+
+/** Ids of the migrations applied to the database, oldest first. */
+export async function appliedMigrationIds(db: Database): Promise<string[]> {
+  await db.run(MIGRATION_TABLE_DDL);
+  const rows = await db.all<{ id: string }>('SELECT id FROM schema_migrations ORDER BY id');
+  return rows.map((row) => row.id);
+}
+
+/** The migrations the database does not have yet, in application order (best effort). */
+export async function pendingMigrations(
+  db: Database,
+  migrations: readonly Migration[] = MIGRATIONS,
+): Promise<Migration[]> {
+  const applied = new Set(await appliedMigrationIds(db));
+  return [...migrations]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .filter((migration) => !applied.has(migration.id));
 }
 
 /** Applies all pending migrations. Returns the identifiers applied by this call. */
@@ -39,9 +85,7 @@ export async function migrate(
   migrations: readonly Migration[] = MIGRATIONS,
   now: () => number = Date.now,
 ): Promise<string[]> {
-  await db.run(
-    'CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT NOT NULL PRIMARY KEY, applied_at BIGINT NOT NULL)',
-  );
+  await db.run(MIGRATION_TABLE_DDL);
   const sorted = [...migrations].sort((a, b) => a.id.localeCompare(b.id));
   const ids = new Set<string>();
   for (const m of sorted) {

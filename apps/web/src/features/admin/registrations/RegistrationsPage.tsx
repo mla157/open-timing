@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { isApiError, useApi, type RegistrationView } from '../../../api';
+import { isApiError, useApi, type ParticipationStatus, type RegistrationView } from '../../../api';
 import { Button, LinkButton } from '../../../components/Button';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { EmptyState } from '../../../components/EmptyState';
@@ -49,6 +49,7 @@ export default function RegistrationsPage() {
   const { notice, show } = useNotice();
   const searchId = useId();
   const filterId = useId();
+  const bulkId = useId();
   usePageTitle(`${t('admin.registrations.title')} – ${event.name}`);
 
   const { state, reload } = useLoad(`registrations:${event.id}`, async () => ({
@@ -62,13 +63,20 @@ export default function RegistrationsPage() {
   );
   const [sort, setSort] = useState<SortState | null>(null);
   const [page, setPage] = useState(0);
-  const [dialog, setDialog] = useState<{ registration?: RegistrationView } | null>(null);
+  const [dialog, setDialog] = useState<{
+    registration?: RegistrationView;
+    /** Late entry at the venue: the start number and start time fields are pre-filled. */
+    late?: boolean;
+  } | null>(null);
   const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState<{
     registration: RegistrationView;
     timeRecordCount: number;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Registrations marked in the table, by id, for a bulk status change (roadmap 2.4). */
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [bulkStatus, setBulkStatus] = useState<ParticipationStatus>('DNS');
 
   // A link such as `?filter=unassigned` from another page applies when it is followed.
   const urlFilter = params.get('filter');
@@ -95,6 +103,21 @@ export default function RegistrationsPage() {
   const visible = rows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
   const groupName = (id: string | undefined) => groups?.find((group) => group.id === id)?.name;
+
+  /** Late entry (roadmap 2.5): the next free start number and the next start time. */
+  const lateStart = useMemo((): { startNumber: number; startTime?: number } => {
+    const numbers = (registrations ?? []).flatMap((r) =>
+      r.startNumber === undefined ? [] : [r.startNumber],
+    );
+    const times = (registrations ?? []).flatMap((r) =>
+      r.startTime === undefined ? [] : [r.startTime],
+    );
+    const interval = event.startInterval ?? 60_000;
+    return {
+      startNumber: numbers.length === 0 ? 1 : Math.max(...numbers) + 1,
+      ...(times.length === 0 ? {} : { startTime: Math.max(...times) + interval }),
+    };
+  }, [registrations, event.startInterval]);
 
   /** Asks the server what deleting removes: it answers 409 with the count of time records. */
   const askDelete = async (registration: RegistrationView) => {
@@ -135,7 +158,65 @@ export default function RegistrationsPage() {
     }
   };
 
+  const toggleSelected = (id: string) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  /**
+   * Sets the status of every marked registration with the existing per-registration call. What
+   * failed stays marked, so a retry is one more tap (roadmap 2.4).
+   */
+  const applyBulkStatus = async () => {
+    if (registrations === undefined || selected.size === 0) return;
+    const targets = registrations.filter((registration) => selected.has(registration.id));
+    setBusy(true);
+    const outcomes = await Promise.allSettled(
+      targets.map((registration) =>
+        api.timeRecords.setParticipationStatus(event.id, registration.id, bulkStatus),
+      ),
+    );
+    const failed = targets.filter((_, i) => outcomes[i]?.status === 'rejected');
+    setBusy(false);
+    setSelected(new Set(failed.map((registration) => registration.id)));
+    if (failed.length === 0) {
+      show(
+        t('admin.registrations.bulk.changed', {
+          count: targets.length,
+          status: t(`enums.participationStatuses.${bulkStatus}`),
+        }),
+      );
+    } else {
+      const first = outcomes.find((outcome) => outcome.status === 'rejected');
+      show(
+        t('admin.registrations.bulk.failed', { count: failed.length }) +
+          (first?.status === 'rejected' ? ` ${describeError(t, first.reason)}` : ''),
+        { variant: 'error', focus: true },
+      );
+    }
+    await Promise.all([reload(), refresh()]);
+  };
+
   const columns: TableColumn<RegistrationView>[] = [
+    {
+      key: 'select',
+      header: t('admin.registrations.columns.select'),
+      cell: (r) => (
+        <input
+          type="checkbox"
+          className="admin-select-checkbox"
+          aria-label={t('admin.registrations.selectNamed', { name: fullName(r) })}
+          checked={selected.has(r.id)}
+          onChange={() => {
+            toggleSelected(r.id);
+          }}
+        />
+      ),
+    },
     {
       key: 'startNumber',
       header: t('admin.registrations.columns.startNumber'),
@@ -238,6 +319,14 @@ export default function RegistrationsPage() {
         <Button
           variant="secondary"
           onClick={() => {
+            setDialog({ late: true });
+          }}
+        >
+          {t('admin.registrations.lateEntry')}
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
             setImporting(true);
           }}
         >
@@ -248,6 +337,12 @@ export default function RegistrationsPage() {
           load={() => api.registrations.exportCsv(event.id)}
         >
           {t('admin.registrations.exportCsv')}
+        </DownloadButton>
+        <DownloadButton
+          fallbackName={`registrations-${event.id}.xlsx`}
+          load={() => api.registrations.exportExcel(event.id)}
+        >
+          {t('admin.registrations.exportExcel')}
         </DownloadButton>
         <LinkButton
           variant="secondary"
@@ -276,6 +371,7 @@ export default function RegistrationsPage() {
                 value={query}
                 onChange={(changed) => {
                   setQuery(changed.target.value);
+                  setSelected(new Set());
                   setPage(0);
                 }}
               />
@@ -289,9 +385,56 @@ export default function RegistrationsPage() {
                 }))}
                 onChange={(changed) => {
                   setAssignment(parseFilter(changed.target.value));
+                  setSelected(new Set());
                   setPage(0);
                 }}
               />
+            </div>
+            <div
+              className="admin-toolbar admin-toolbar--wrap"
+              role="group"
+              aria-label={t('admin.registrations.bulk.label')}
+            >
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSelected(new Set(visible.map((registration) => registration.id)));
+                }}
+              >
+                {t('admin.registrations.bulk.selectPage')}
+              </Button>
+              <span className="admin-count">
+                {t('admin.registrations.bulk.selected', { count: selected.size })}
+              </span>
+              <Select
+                id={bulkId}
+                label={t('admin.registrations.bulk.status')}
+                value={bulkStatus}
+                options={(['ok', 'DNS', 'DNF', 'DSQ'] as const).map((status) => ({
+                  value: status,
+                  label: t(`enums.participationStatuses.${status}`),
+                }))}
+                onChange={(changed) => {
+                  setBulkStatus(changed.target.value as ParticipationStatus);
+                }}
+              />
+              <Button
+                disabled={busy || selected.size === 0}
+                onClick={() => {
+                  void applyBulkStatus();
+                }}
+              >
+                {t('admin.registrations.bulk.apply')}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={selected.size === 0}
+                onClick={() => {
+                  setSelected(new Set());
+                }}
+              >
+                {t('admin.registrations.bulk.clear')}
+              </Button>
             </div>
             <p role="status" className="admin-count">
               {t('admin.registrations.count', { count: all.length, shown: rows.length })}
@@ -352,6 +495,7 @@ export default function RegistrationsPage() {
         <RegistrationDialog
           eventId={event.id}
           {...(dialog.registration === undefined ? {} : { registration: dialog.registration })}
+          {...(dialog.late === true ? { late: lateStart } : {})}
           registrations={registrations ?? []}
           onClose={() => {
             setDialog(null);

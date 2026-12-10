@@ -2,6 +2,7 @@ import { AGE_BASES, TIME_RESOLUTIONS } from '@open-timing/shared';
 import type {
   AgeBasis,
   CreateEventInput,
+  EventTemplateSettings,
   EventView,
   TimeResolution,
   UpdateEventInput,
@@ -24,6 +25,7 @@ export interface EventValues {
   timeResolution: TimeResolution;
   maxRecordsPerNumber: string;
   transponderIntervalMs: string;
+  transponderCodeLength: string;
   syncThresholdMs: string;
   registrationOpen: boolean;
   emailConfirmationEnabled: boolean;
@@ -44,6 +46,7 @@ export function emptyEventValues(): EventValues {
     timeResolution: 'milliseconds',
     maxRecordsPerNumber: '',
     transponderIntervalMs: '',
+    transponderCodeLength: '',
     syncThresholdMs: String(DEFAULT_SYNC_THRESHOLD_MS),
     registrationOpen: false,
     emailConfirmationEnabled: false,
@@ -65,10 +68,35 @@ export function valuesFromEvent(event: EventView): EventValues {
     timeResolution: event.timeResolution,
     maxRecordsPerNumber: text(event.maxRecordsPerNumber),
     transponderIntervalMs: text(event.transponderIntervalMs),
+    transponderCodeLength: text(event.transponderCodeLength),
     syncThresholdMs: String(event.syncThresholdMs),
     registrationOpen: event.registrationOpen,
     emailConfirmationEnabled: event.emailConfirmationEnabled,
     privacyNotice: event.privacyNotice,
+  };
+}
+
+/**
+ * Form values of an event template (roadmap 4.6). Name, date, place and deadline stay empty:
+ * they belong to the new event. Settings the form does not show (type, certificates) are left
+ * to the server, which fills them from the template.
+ */
+export function valuesFromTemplate(settings: EventTemplateSettings): EventValues {
+  const optionalText = (value: number | undefined): string =>
+    value === undefined ? '' : String(value);
+  return {
+    ...emptyEventValues(),
+    participantLimit: optionalText(settings.participantLimit),
+    startInterval:
+      settings.startInterval === undefined ? '' : msToSecondsText(settings.startInterval),
+    ageBasis: settings.ageBasis,
+    timeResolution: settings.timeResolution,
+    maxRecordsPerNumber: optionalText(settings.maxRecordsPerNumber),
+    transponderIntervalMs: optionalText(settings.transponderIntervalMs),
+    transponderCodeLength: optionalText(settings.transponderCodeLength),
+    syncThresholdMs: String(settings.syncThresholdMs),
+    emailConfirmationEnabled: settings.emailConfirmationEnabled,
+    privacyNotice: settings.privacyNotice,
   };
 }
 
@@ -115,6 +143,11 @@ export function validateEventValues(
   optionalWhole('participantLimit', 1);
   optionalWhole('maxRecordsPerNumber', 1);
   optionalWhole('transponderIntervalMs', 0);
+  optionalWhole('transponderCodeLength', 1);
+  const codeLength = parseWholeNumber(values.transponderCodeLength);
+  if (codeLength !== undefined && codeLength > 100) {
+    errors['transponderCodeLength'] = t('admin.common.fieldErrors.max', { max: 100 });
+  }
 
   if (values.startInterval.trim() !== '') {
     const seconds = parseDecimal(values.startInterval);
@@ -156,6 +189,7 @@ export function toCreateInput(values: EventValues): CreateEventInput {
   const startInterval = intervalMs(values.startInterval);
   const maxRecordsPerNumber = wholeOrUndefined(values.maxRecordsPerNumber);
   const transponderIntervalMs = wholeOrUndefined(values.transponderIntervalMs);
+  const transponderCodeLength = wholeOrUndefined(values.transponderCodeLength);
   const privacyNotice = values.privacyNotice.trim();
   return {
     name: values.name.trim(),
@@ -171,6 +205,7 @@ export function toCreateInput(values: EventValues): CreateEventInput {
     ...(startInterval !== undefined ? { startInterval } : {}),
     ...(maxRecordsPerNumber !== undefined ? { maxRecordsPerNumber } : {}),
     ...(transponderIntervalMs !== undefined ? { transponderIntervalMs } : {}),
+    ...(transponderCodeLength !== undefined ? { transponderCodeLength } : {}),
     // Without a text the server uses its default notice (Req 12.3).
     ...(privacyNotice !== '' ? { privacyNotice: values.privacyNotice } : {}),
   };
@@ -209,6 +244,7 @@ export function toUpdateInput(values: EventValues, event: EventView): UpdateEven
     startInterval: intervalMs(values.startInterval),
     maxRecordsPerNumber: wholeOrUndefined(values.maxRecordsPerNumber),
     transponderIntervalMs: wholeOrUndefined(values.transponderIntervalMs),
+    transponderCodeLength: wholeOrUndefined(values.transponderCodeLength),
   };
   for (const key of Object.keys(wanted) as (keyof typeof wanted)[]) {
     if (wanted[key] !== event[key]) patch[key] = wanted[key] ?? null;

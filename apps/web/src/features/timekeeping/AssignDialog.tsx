@@ -14,19 +14,30 @@ export interface AssignDialogProps {
   eventId: string;
   /** The Unassigned_Time_Record to assign (Req 5.3). It has a server id. */
   record: DisplayRecord & { id: string };
+  /** Pre-filled start number, for example after a failed one-tap suggestion. */
+  initialNumber?: string;
+  /** A failure to show before the first submit, for example a failed one-tap suggestion. */
+  initialFailure?: string;
   onClose(): void;
   onAssigned(record: TimeRecordView): void;
 }
 
 /** Assigns an Unassigned_Time_Record to a registration by start number (Req 5.3, 17.8). */
-export function AssignDialog({ eventId, record, onClose, onAssigned }: AssignDialogProps) {
+export function AssignDialog({
+  eventId,
+  record,
+  initialNumber,
+  initialFailure,
+  onClose,
+  onAssigned,
+}: AssignDialogProps) {
   const { t, format } = useI18n();
   const api = useApi();
   const formId = useId();
   const field = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialNumber ?? '');
   const [problem, setProblem] = useState<string>();
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useState<string | undefined>(initialFailure);
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: FormEvent) => {

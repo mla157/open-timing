@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { ApiProvider } from '../../../api';
 import { I18nProvider } from '../../../i18n';
@@ -62,5 +63,22 @@ describe('AuditLogPage', () => {
     expect(await within(table).findAllByText('Olivia')).toHaveLength(2);
     expect(within(table).getByText('login.success')).toBeTruthy();
     expect(within(table).getByText('event.update')).toBeTruthy();
+  });
+
+  it('sends the filters to the API and shows the full details of an entry', async () => {
+    const fake = renderPage();
+    await screen.findByRole('table', { name: 'Audit log' });
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText('Action'), 'login.success');
+    await user.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await waitFor(() => {
+      expect(fake.calls.at(-1)?.query.get('action')).toBe('login.success');
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'View login.success entry' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Audit entry' });
+    expect(within(dialog).getByText(/"reason": "ok"/)).toBeTruthy();
+    expect(within(dialog).getByText('No value stored.', { exact: false })).toBeTruthy();
   });
 });

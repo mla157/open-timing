@@ -41,16 +41,37 @@ coding agents should read `AGENTS.md` at the repository root.
   event-import drop zone. The offline-ready banner is remembered per device. The page footer
   shows the running version and, in Docker builds, a link to the exact commit, plus the GitHub
   repository.
-- Timekeeping says why a record is flagged for review, the public results page refreshes itself
+- Timekeeping says why a record is flagged for review, stored records can be corrected in the
+  list (time, type, review flag - audited), the public results page refreshes itself
   every 20 s while published, events can be duplicated (settings and age groups, no
   registrations or times), and the start-list form previews how many registrations will receive
   a start number. The age-group templates include the German Cycling (BDR) road racing classes.
+- Phase 2, the 1.3.0 subset: an unassigned start record suggests the nearest scheduled participant
+  and assigns with one tap; the registration table changes the participation status in bulk; a
+  late entry pre-fills the next start number and start time (the organizer create endpoint takes
+  both); the device settings test the sounds and offer vibration; one tap undoes the last record
+  (a pending one is discarded from the queue, an uploaded one is deleted on the server, audited).
 - The home page is a real landing page: hero with facts, feature cards, the three steps of an
   event, and a race-day infographic (start line, finish-time bars, rank chips) — in German and
   English. Signed-in visitors still see their events with direct timekeeping links first.
 - Playwright browser tests (`e2e/`, `npm run test:e2e`) run in CI on Chromium: first-run setup,
   login/logout, the account page, event creation, public registration, start list, recording
   start/finish times, publishing results, the public results page and the 360 px layout.
+- Roadmap phase 7 (product and community): every event has a public page (`/events/:id`) linking
+  registration, the new public start list and results; the start list is served by
+  `GET /api/public/events/:id/start-list` (abbreviated names, results access password, no contact
+  data) and its URL is shown on the event settings page. The footer links to an in-app changelog
+  page built from `CHANGELOG.md`. Demo mode (`DEMO_MODE=true`) seeds a sandbox event with demo
+  accounts, one-click sign-in and a reset at `/demo`. `docs/extensions.md` documents the API, live
+  stream, import/export formats and deployment hooks for club tooling.
+- Roadmap phase 4 (administration and operations): the audit log filters by entity, action, user,
+  day and free text and shows an entry's full details and previous value in a drawer; before a
+  migration the server backs up the database into `DATA_DIR/backups`, keeps
+  `BACKUP_GENERATIONS` generations and offers them for download on `/admin/ops`, which also shows
+  version, database size, row counts, the last upload per station and open SSE streams; users can
+  be imported from a CSV file and the users page has a role and grant overview;
+  `RATE_LIMIT_STORE=database` keeps lockouts across restarts; and an event can be saved as a
+  template (settings and age groups) that pre-fills the next event.
 
 ## Open items
 
@@ -66,9 +87,9 @@ coding agents should read `AGENTS.md` at the repository root.
 4. **Toolchain.** vitest and Vite are pinned to each other (Vite 5); bump them together.
    `@types/node` is still 20 while the runtime requires Node 22 or newer.
 
-Known limitations documented in `README.md` (rate-limit counters in memory, no rate limit on the
-public certificate endpoint, access password minimum length 4, shared client address behind a
-proxy without `TRUST_PROXY`, binary genders) remain as designed for now.
+Known limitations documented in `README.md` (rate-limit counters in memory by default, no rate
+limit on the public certificate endpoint, access password minimum length 4, shared client address
+behind a proxy without `TRUST_PROXY`, binary genders) remain as designed for now.
 
 ## Decisions to review (from the original build)
 

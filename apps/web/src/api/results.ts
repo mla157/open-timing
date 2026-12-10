@@ -34,6 +34,20 @@ export function resultsApi(client: ApiClient) {
       client.file('GET', `${base(eventId)}/results.pdf`, {
         ...(locale ? { query: { locale } } : {}),
       }),
+    /** The results as an Excel file (roadmap 3.4). */
+    exportExcel: (eventId: string, locale?: string): Promise<DownloadedFile> =>
+      client.file('GET', `${base(eventId)}/results.xlsx`, {
+        ...(locale ? { query: { locale } } : {}),
+      }),
+    /**
+     * Emails the public results link to every registered participant with an email contact.
+     * Requires published results (409 `results_not_published` otherwise).
+     */
+    notify: (eventId: string) =>
+      client.json<{ sent: number; skipped: number; failed: number }>(
+        'POST',
+        `${base(eventId)}/results/notify`,
+      ),
     /** Links for `<a href download>`. */
     csvUrl: (eventId: string, locale?: string) =>
       client.url(`${base(eventId)}/results.csv`, { locale }),

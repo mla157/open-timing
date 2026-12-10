@@ -23,13 +23,17 @@ import {
   type ResultLine,
 } from '../events/results-view.js';
 import { toEventView } from '../events/service.js';
-import { HttpError, errorResponseSchema, notFound } from '../http/errors.js';
+import { XLSX_CONTENT_TYPE, writeExcelRows } from '../excel.js';
+import { HttpError, conflict, errorResponseSchema, notFound } from '../http/errors.js';
 import { formatDocumentDate, languageOf, resolveLocale } from '../http/locale.js';
 import { RESULTS_LABELS, createResultsPdf } from '../pdf/results-pdf.js';
 import { eventParams, eventSchema } from './schemas.js';
 
 export const ACCESS_PASSWORD_MIN_LENGTH = 4;
 export const ACCESS_PASSWORD_MAX_LENGTH = 256;
+
+/** Whether a registration contact can receive email (same shape as the registration check). */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const localeQuery = { type: 'string', maxLength: 35 } as const;
 
@@ -155,8 +159,91 @@ export function registerResultsRoutes(app: FastifyInstance, ctx: AppContext): vo
     );
   }
 
-  // --- access password (Req 8.1, 8.5, 8.6) -------------------------------------------------
+  // --- notify participants (roadmap 3.2) --------------------------------------------------
 
+  app.post<{ Params: { eventId: string } }>(
+    '/api/events/:eventId/results/notify',
+    {
+      preHandler: manage,
+      schema: {
+        tags: ['results'],
+        summary:
+          'Email the public results link to every registered participant with an email contact (one mail per address, anonymized registrations skipped). The results must be published.',
+        params: eventParams,
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              sent: { type: 'integer' },
+              skipped: { type: 'integer' },
+              failed: { type: 'integer' },
+            },
+          },
+          403: errorResponseSchema,
+          404: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const event = await loadManagedEvent(ctx, request.auth, request.params.eventId);
+      if (!event.resultsPublished) {
+        throw conflict(
+          'results_not_published',
+          'Publish the results before notifying the participants.',
+        );
+      }
+      const url = `${ctx.config.publicUrl}/events/${encodeURIComponent(event.id)}/results`;
+      const registrations = await repos.registrations.listByEvent(event.id);
+      const seen = new Set<string>();
+      let sent = 0;
+      let skipped = 0;
+      let failed = 0;
+      for (const registration of registrations) {
+        const to = registration.contact.trim();
+        if (registration.anonymized || !EMAIL.test(to) || seen.has(to.toLowerCase())) {
+          skipped++;
+          continue;
+        }
+        seen.add(to.toLowerCase());
+        try {
+          await ctx.mailer.send({
+            to,
+            subject: `Results: ${event.name}`,
+            text: [
+              `Hello ${registration.firstName},`,
+              '',
+              `the results of ${event.name} on ${event.date} (${event.location}) are online:`,
+              url,
+              '',
+              'You receive this email because you registered for the event.',
+            ].join('\n'),
+          });
+          sent++;
+        } catch (err) {
+          failed++;
+          // The address is personal data: log the registration and the reason only.
+          ctx.log.error(
+            {
+              registrationId: registration.id,
+              reason: err instanceof Error ? err.message : String(err),
+            },
+            'Results email failed',
+          );
+        }
+      }
+      await audit(ctx, {
+        entity: 'event',
+        entityId: event.id,
+        action: 'results.notify',
+        userId: request.auth?.user.id,
+        details: { sent, skipped, failed },
+      });
+      return { sent, skipped, failed };
+    },
+  );
+
+  // --- access password (Req 8.1, 8.5, 8.6) -------------------------------------------------
   app.put<{ Params: { eventId: string }; Body: { password: string } }>(
     '/api/events/:eventId/access-password',
     {
@@ -243,7 +330,7 @@ export function registerResultsRoutes(app: FastifyInstance, ctx: AppContext): vo
 
   async function exportLines(
     request: FastifyRequest<{ Params: { eventId: string }; Querystring: { locale?: string } }>,
-    format: 'csv' | 'pdf',
+    format: 'csv' | 'pdf' | 'xlsx',
   ): Promise<{ event: Event; locale: string; lines: ResultLine[] }> {
     const event = await loadManagedEvent(ctx, request.auth, request.params.eventId);
     const locale = resolveLocale(request.query.locale, request.headers['accept-language']);
@@ -277,6 +364,53 @@ export function registerResultsRoutes(app: FastifyInstance, ctx: AppContext): vo
         .type('text/csv; charset=utf-8')
         .header('Content-Disposition', `attachment; filename="results-${event.id}.csv"`)
         .send(resultsCsv(lines));
+    },
+  );
+
+  app.get<{ Params: { eventId: string }; Querystring: { locale?: string } }>(
+    '/api/events/:eventId/results.xlsx',
+    {
+      preHandler: manage,
+      schema: {
+        tags: ['results'],
+        summary:
+          'Export the results as an Excel file. Times are formatted at the event resolution in the requested locale (default de).',
+        params: eventParams,
+        querystring: exportQuery,
+        produces: [XLSX_CONTENT_TYPE],
+        response: { 403: errorResponseSchema, 404: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const { event, lines } = await exportLines(request, 'xlsx');
+      const sheet = [
+        [
+          'rank',
+          'age_group_rank',
+          'start_number',
+          'first_name',
+          'last_name',
+          'age_group',
+          'gender',
+          'status',
+          'time',
+        ],
+        ...lines.map((l) => [
+          l.rank?.toString() ?? '',
+          l.ageGroupRank?.toString() ?? '',
+          l.startNumber?.toString() ?? '',
+          l.firstName,
+          l.lastName,
+          l.ageGroupName ?? '',
+          l.gender,
+          l.status,
+          l.elapsed ?? '',
+        ]),
+      ];
+      return reply
+        .type(XLSX_CONTENT_TYPE)
+        .header('Content-Disposition', `attachment; filename="results-${event.id}.xlsx"`)
+        .send(await writeExcelRows(sheet));
     },
   );
 
@@ -416,9 +550,9 @@ export function registerResultsRoutes(app: FastifyInstance, ctx: AppContext): vo
       // password reset the counter while guessing another (Req 8.4 counts incorrect attempts).
       const key = `results-access:${request.ip}`;
       const correct = await serialized(key, async () => {
-        rejectIfBlocked(ctx, key);
+        await rejectIfBlocked(ctx, key);
         if (await checkAccessPassword(event, request.body.password)) return true;
-        const after = ctx.accessLimiter.recordFailure(key);
+        const after = await ctx.accessLimiter.recordFailure(key);
         if (after.blocked) {
           // No client address in the entry: it is personal data and not needed to audit.
           await audit(ctx, {
@@ -461,7 +595,7 @@ function blockedError(ctx: AppContext, blockedUntil: number | undefined): HttpEr
   });
 }
 
-function rejectIfBlocked(ctx: AppContext, key: string): void {
-  const status = ctx.accessLimiter.check(key);
+async function rejectIfBlocked(ctx: AppContext, key: string): Promise<void> {
+  const status = await ctx.accessLimiter.check(key);
   if (status.blocked) throw blockedError(ctx, status.blockedUntil);
 }

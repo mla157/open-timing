@@ -435,3 +435,43 @@ describe('exports (Req 7.7)', () => {
     expect(created).toHaveLength(0);
   });
 });
+
+describe('notifying participants (roadmap 3.2)', () => {
+  it('sends the notification after the confirmation and reports the counts', async () => {
+    const user = userEvent.setup();
+    const { handlers } = setup({ resultsPublished: true });
+    handlers['POST /api/events/e1/results/notify'] = {
+      body: { sent: 2, skipped: 1, failed: 0 },
+    };
+    const { calls } = renderAdmin(ROUTE, handlers);
+    await user.click(await screen.findByRole('button', { name: 'Benachrichtigung senden' }));
+    const ask = within(await dialog('Benachrichtigung senden?'));
+    await user.click(ask.getByRole('button', { name: 'Benachrichtigung senden' }));
+    expect(
+      await screen.findByText('Benachrichtigung: 2 gesendet, 1 übersprungen, 0 fehlgeschlagen.'),
+    ).toBeTruthy();
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/results/notify'))).toBe(true);
+  });
+
+  it('is only offered while the results are published', async () => {
+    const { handlers } = setup();
+    renderAdmin(ROUTE, handlers);
+    const button = (await screen.findByRole('button', {
+      name: 'Benachrichtigung senden',
+    })) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(screen.getByText('Veröffentlichen Sie zuerst die Ergebnisse.')).toBeTruthy();
+  });
+
+  it('shows a failure and no counts', async () => {
+    const user = userEvent.setup();
+    const { handlers } = setup({ resultsPublished: true });
+    handlers['POST /api/events/e1/results/notify'] = failure(500, 'internal_error');
+    renderAdmin(ROUTE, handlers);
+    await user.click(await screen.findByRole('button', { name: 'Benachrichtigung senden' }));
+    const ask = within(await dialog('Benachrichtigung senden?'));
+    await user.click(ask.getByRole('button', { name: 'Benachrichtigung senden' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(/Benachrichtigung: \d/)).toBeNull();
+  });
+});

@@ -60,7 +60,11 @@ describe('routes', () => {
     ['/setup', 'Ersteinrichtung'],
     ['/reset-password', 'Passwort zurücksetzen'],
     ['/events/e1/register', 'Anmeldung zur Veranstaltung'],
+    ['/events/e1/start-list', 'Startliste'],
+    ['/events/e1', 'Veranstaltung'],
     ['/events/e1/results', 'Ergebnisse'],
+    ['/changelog', 'Änderungen'],
+    ['/demo', 'Demo'],
     ['/no/such/page', 'Seite nicht gefunden'],
   ])('shows %s to anonymous visitors', async (path, heading) => {
     renderApp(path, anonymous());

@@ -121,6 +121,21 @@ function suite(kind: DbKind, skip: boolean): void {
         expect((await call('GET', '/api/events')).status).toBe(401);
       });
 
+      it('stores transponder reader settings and clears them with null (roadmap 5.3)', async () => {
+        const { createEvent, org, call } = await setup();
+        const event = await createEvent({ transponderIntervalMs: 2000, transponderCodeLength: 10 });
+        expect(event).toMatchObject({ transponderIntervalMs: 2000, transponderCodeLength: 10 });
+        const url = `/api/events/${event['id']}`;
+        const patched = await call('PATCH', url, org.cookie, {
+          transponderIntervalMs: null,
+          transponderCodeLength: 24,
+        });
+        expect(patched.json().event.transponderIntervalMs).toBeUndefined();
+        expect(patched.json().event.transponderCodeLength).toBe(24);
+        const tooLong = await call('PATCH', url, org.cookie, { transponderCodeLength: 101 });
+        expect(tooLong.status).toBe(400);
+      });
+
       it('copies an event with its settings and age groups, but no registrations (clone)', async () => {
         const { createEvent, org, other, call, person, publicRegister } = await setup();
         const event = await createEvent({ name: 'Original', startInterval: 20_000 });
@@ -161,6 +176,86 @@ function suite(kind: DbKind, skip: boolean): void {
         // Only the owner (or an administrator) may copy it.
         expect((await call('POST', `/api/events/${id}/clone`, other.cookie, {})).status).toBe(403);
         expect((await call('POST', '/api/events/nope/clone', org.cookie, {})).status).toBe(404);
+      });
+
+      it('saves an event as a template and creates a new event from it (roadmap 4.6)', async () => {
+        const { createEvent, org, other, call } = await setup();
+        const event = await createEvent({
+          name: 'Original',
+          timeResolution: 'tenths',
+          abbreviateNames: true,
+        });
+        const id = event['id'] as string;
+        await call('POST', `/api/events/${id}/age-groups`, org.cookie, {
+          name: 'Men',
+          genderFilter: 'male',
+          minValue: 0,
+          maxValue: 99,
+        });
+
+        const saved = await call('POST', '/api/event-templates', org.cookie, {
+          eventId: id,
+          name: 'My template',
+        });
+        expect(saved.status).toBe(201);
+        const template = saved.json().template;
+        expect(template.settings).toMatchObject({
+          timeResolution: 'tenths',
+          abbreviateNames: true,
+        });
+        expect(template.ageGroups).toEqual([
+          { name: 'Men', genderFilter: 'male', minValue: 0, maxValue: 99 },
+        ]);
+
+        expect(
+          (await call('GET', '/api/event-templates', org.cookie))
+            .json()
+            .templates.map((entry: Json) => entry.name),
+        ).toEqual(['My template']);
+        // Templates are private to their owner.
+        expect((await call('GET', '/api/event-templates', other.cookie)).json().templates).toEqual(
+          [],
+        );
+        expect(
+          (await call('POST', '/api/event-templates', other.cookie, { eventId: id, name: 'x' }))
+            .status,
+        ).toBe(403);
+
+        const created = await call('POST', '/api/events', org.cookie, {
+          name: 'From template',
+          date: '2024-06-15',
+          location: 'Town',
+          registrationDeadline: 1,
+          templateId: template.id,
+        });
+        expect(created.status).toBe(201);
+        const newEvent = created.json().event;
+        // Settings the form does not send come from the template; the age groups are copied.
+        expect(newEvent['abbreviateNames']).toBe(true);
+        const groups = await call('GET', `/api/events/${newEvent.id}/age-groups`, org.cookie);
+        expect(groups.json().ageGroups.map((g: Json) => g.name)).toEqual(['Men']);
+
+        // Another organizer can neither use nor delete the template.
+        expect(
+          (
+            await call('POST', '/api/events', other.cookie, {
+              name: 'x',
+              date: '2024-06-15',
+              location: 'y',
+              registrationDeadline: 1,
+              templateId: template.id,
+            })
+          ).status,
+        ).toBe(404);
+        expect(
+          (await call('DELETE', `/api/event-templates/${template.id}`, other.cookie)).status,
+        ).toBe(404);
+        expect(
+          (await call('DELETE', `/api/event-templates/${template.id}`, org.cookie)).status,
+        ).toBe(204);
+        expect((await call('GET', '/api/event-templates', org.cookie)).json().templates).toEqual(
+          [],
+        );
       });
 
       it('lets organizers manage only their own events; administrators all (Req 2.2)', async () => {
@@ -512,6 +607,25 @@ function suite(kind: DbKind, skip: boolean): void {
         expect(clash.json().message).toContain('First1 Last1');
         expect(clash.json().fields[0].field).toBe('transponderCode');
 
+        // A late entry gets a start number and start time right away (roadmap 2.5).
+        const late = await call(
+          'POST',
+          url,
+          org.cookie,
+          person(3, {
+            startNumber: 5,
+            startTime: 1_700_000_000_000,
+          }),
+        );
+        expect(late.status).toBe(201);
+        expect(late.json().registration).toMatchObject({
+          startNumber: 5,
+          startTime: 1_700_000_000_000,
+        });
+        const takenNumber = await call('POST', url, org.cookie, person(4, { startNumber: 5 }));
+        expect(takenNumber.status).toBe(409);
+        expect(takenNumber.json().error).toBe('start_number_in_use');
+
         const b = (await call('POST', url, org.cookie, person(2))).json().registration;
         const assign = await call('PATCH', `${url}/${b.id}`, org.cookie, {
           transponderCode: 'CHIP-1',
@@ -659,6 +773,47 @@ function suite(kind: DbKind, skip: boolean): void {
           'Last2',
         ]);
       });
+
+      it('serves the public start list with abbreviated names and the access password', async () => {
+        const { createEvent, org, call, person } = await setup();
+        const id = (await createEvent({ abbreviateNames: true }))['id'] as string;
+        for (const n of [1, 2]) {
+          await call('POST', `/api/events/${id}/registrations`, org.cookie, person(n));
+        }
+        const url = `/api/public/events/${id}/start-list`;
+
+        // Without start numbers the list is empty, but the event data is already there.
+        let res = await call('GET', url);
+        expect(res.status).toBe(200);
+        expect(res.json().entries).toEqual([]);
+        expect(res.json().event).toMatchObject({ id, name: 'Time trial' });
+
+        await call('POST', `/api/events/${id}/start-list`, org.cookie, {
+          order: 'registration_time',
+          firstStartTime: 1_000_000,
+        });
+        res = await call('GET', url);
+        expect(res.status).toBe(200);
+        const entries = res.json().entries as Json[];
+        expect(entries.map((e) => e.startNumber)).toEqual([1, 2]);
+        expect(entries.map((e) => e.name)).toEqual(['First1 L.', 'First2 L.']);
+        expect(entries.map((e) => e.startTime)).toEqual([1_000_000, 1_030_000]);
+        // Contact data and full names never leave the server.
+        expect(res.body).not.toContain('p1@example.org');
+        expect(res.body).not.toContain('Last1');
+
+        await call('PUT', `/api/events/${id}/access-password`, org.cookie, {
+          password: 'secret-pw',
+        });
+        expect((await call('GET', url)).status).toBe(401);
+        const entered = await call('POST', `/api/public/events/${id}/access`, undefined, {
+          password: 'secret-pw',
+        });
+        expect(entered.status).toBe(204);
+        const cookie = cookieFrom(entered.res.headers['set-cookie']);
+        expect((await call('GET', url, cookie)).status).toBe(200);
+        expect((await call('GET', '/api/public/events/nope/start-list')).status).toBe(404);
+      });
     });
 
     describe('CSV and JSON (Req 4.5, 4.6, 15)', () => {
@@ -713,6 +868,45 @@ function suite(kind: DbKind, skip: boolean): void {
         expect(badBytes.statusCode).toBe(400);
         expect(badBytes.json<Json>().message).toMatch(/UTF-8/);
         expect((await call('POST', url, org.cookie, { a: 1 })).status).toBe(400);
+      });
+
+      it('imports a club export through a column mapping (roadmap 5.2)', async () => {
+        const { createEvent, org, call } = await setup();
+        const id = (await createEvent())['id'] as string;
+        const mapping = {
+          first_name: 'Vorname',
+          last_name: 'Nachname',
+          birth_date: 'Geburtsdatum',
+          gender: 'Geschlecht',
+          contact: 'E-Mail',
+          start_number: 'Startnummer',
+        };
+        const query = `mapping=${encodeURIComponent(JSON.stringify(mapping))}`;
+        const body = csv([
+          'Startnummer,Vorname,Nachname,Geburtsdatum,Geschlecht,E-Mail,Verein',
+          '5,Anna,One,1990-01-01,female,anna@example.org,Club',
+        ]);
+        const res = await call(
+          'POST',
+          `/api/events/${id}/registrations/import?${query}`,
+          org.cookie,
+          body,
+          csvHeaders,
+        );
+        expect(res.status).toBe(200);
+        expect(res.json()).toMatchObject({ total: 1, imported: 1, rejected: [] });
+        const stored = (await call('GET', `/api/events/${id}/registrations`, org.cookie)).json();
+        expect(stored.registrations[0]).toMatchObject({ firstName: 'Anna', startNumber: 5 });
+
+        const notJson = await call(
+          'POST',
+          `/api/events/${id}/registrations/import?mapping=nope`,
+          org.cookie,
+          body,
+          csvHeaders,
+        );
+        expect(notJson.status).toBe(400);
+        expect(notJson.json().error).toBe('invalid_mapping');
       });
 
       it('exports registrations as CSV that imports again (Req 4.6, 15.2)', async () => {

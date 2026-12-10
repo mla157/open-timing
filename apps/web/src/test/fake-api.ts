@@ -18,10 +18,35 @@ export interface FakeRequest {
 
 export type FakeHandler = FakeResponse | ((request: FakeRequest) => FakeResponse);
 
+const escapeRegExp = (part: string): string => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The handler for a request: an exact `'METHOD /path'` key first, then the first wildcard key
+ * of the method (`'DELETE /api/events/e1/time-records/*'`) whose pattern matches the path.
+ */
+function matchHandler(
+  handlers: Record<string, FakeHandler>,
+  method: string,
+  path: string,
+): FakeHandler | undefined {
+  const exact = handlers[`${method} ${path}`];
+  if (exact !== undefined) return exact;
+  for (const [key, handler] of Object.entries(handlers)) {
+    const space = key.indexOf(' ');
+    if (space < 0 || key.slice(0, space) !== method) continue;
+    const pattern = key.slice(space + 1);
+    if (!pattern.includes('*')) continue;
+    const regex = new RegExp(`^${pattern.split('*').map(escapeRegExp).join('.*')}$`);
+    if (regex.test(path)) return handler;
+  }
+  return undefined;
+}
+
 /**
  * An `Api` that talks to a fake server. `handlers` maps `'METHOD /path'` to the answer, for
  * example `{ 'GET /api/auth/me': { status: 401, body: { error: 'unauthorized', message: '…' } } }`.
- * Requests without a handler get 404. `calls` lists every request, in order.
+ * A key may contain `*` as a wildcard for a path segment. Requests without a handler get 404.
+ * `calls` lists every request, in order.
  */
 export function createFakeApi(handlers: Record<string, FakeHandler>): {
   api: Api;
@@ -41,7 +66,7 @@ export function createFakeApi(handlers: Record<string, FakeHandler>): {
     const request: FakeRequest = { method, path: url.pathname, query: url.searchParams, body };
     calls.push(request);
 
-    const handler = handlers[`${method} ${url.pathname}`];
+    const handler = matchHandler(handlers, method, url.pathname);
     const answer: FakeResponse =
       handler === undefined
         ? { status: 404, body: { error: 'not_found', message: 'Not found.' } }

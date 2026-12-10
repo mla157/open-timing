@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { useApi, type EventView } from '../../../api';
+import { useApi, type CertificateLayout, type EventView } from '../../../api';
 import { Alert } from '../../../components/Alert';
 import { Button } from '../../../components/Button';
 import { Checkbox } from '../../../components/Checkbox';
@@ -64,6 +64,9 @@ export default function CertificatesPage() {
 
   // --- switch ---------------------------------------------------------------------------
   const [enabled, setEnabled] = useState(event.certificatesEnabled);
+
+  // --- layout ---------------------------------------------------------------------------
+  const [layout, setLayout] = useState<CertificateLayout>(event.certificateLayout ?? 'landscape');
 
   // --- text -----------------------------------------------------------------------------
   const [text, setText] = useState(event.certificateTemplate ?? '');
@@ -194,6 +197,38 @@ export default function CertificatesPage() {
             checked={enabled}
             onChange={(changed) => {
               setEnabled(changed.target.checked);
+            }}
+          />
+          <div>
+            <Button type="submit" variant="secondary" disabled={busy}>
+              {t('common.save')}
+            </Button>
+          </div>
+        </form>
+      </section>
+
+      <section className="stack" aria-labelledby={`${prefix}-layout`}>
+        <h2 id={`${prefix}-layout`}>{t('admin.certificates.layoutHeading')}</h2>
+        <form
+          className="stack"
+          onSubmit={(submitted) => {
+            submitted.preventDefault();
+            void run(
+              () => api.events.update(event.id, { certificateLayout: layout }),
+              t('admin.certificates.layoutSaved'),
+            );
+          }}
+        >
+          <Select
+            label={t('admin.certificates.layout')}
+            hint={t('admin.certificates.layoutHint')}
+            value={layout}
+            options={[
+              { value: 'landscape', label: t('admin.certificates.layouts.landscape') },
+              { value: 'portrait', label: t('admin.certificates.layouts.portrait') },
+            ]}
+            onChange={(changed) => {
+              setLayout(changed.target.value as CertificateLayout);
             }}
           />
           <div>

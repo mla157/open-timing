@@ -43,6 +43,19 @@ describe('AttemptLimiter', () => {
     expect(limiter.recordFailure('a').blocked).toBe(false);
     expect(limiter.check('b').blocked).toBe(false);
   });
+
+  it('exports and restores its state, so a restart keeps lockouts', () => {
+    const { limiter } = make();
+    for (let i = 0; i < 6; i++) limiter.recordFailure('a');
+    const state = limiter.stateOf('a');
+    expect(state?.lockedUntil).toBeDefined();
+
+    const restored = new AttemptLimiter({ now: () => 1_000_000 });
+    restored.restore(state === undefined ? [] : [state]);
+    expect(restored.check('a').blocked).toBe(true);
+    expect(restored.stateOf('a')).toEqual(state);
+    expect(restored.stateOf('b')).toBeUndefined();
+  });
 });
 
 describe('isAuthorized', () => {

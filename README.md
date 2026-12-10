@@ -139,7 +139,8 @@ This is an early version. Be aware of these points:
 - The Docker image and the PostgreSQL support have not been run on the development machine
   (Docker is not installed there). They are verified in CI only, so treat the first deployment
   with care and keep backups.
-- Rate limit and lockout counters are kept in memory. They reset when the server restarts.
+- Rate limit and lockout counters are kept in memory by default and reset when the server
+  restarts. `RATE_LIMIT_STORE=database` keeps them across restarts.
 - Registration data has two genders (`male`, `female`) and one free-text contact field.
 
 ## Documentation
@@ -149,6 +150,8 @@ This is an early version. Be aware of these points:
 - [docs/reverse-proxy.md](docs/reverse-proxy.md): TLS, headers, `TRUST_PROXY`, SSE buffering
 - [docs/backup-restore.md](docs/backup-restore.md): backup and restore
 - [docs/results-and-truncation.md](docs/results-and-truncation.md): how results are computed
+- [docs/extensions.md](docs/extensions.md): API, live stream and formats for your own tooling
+- [docs/timer-listener.md](docs/timer-listener.md): feeding finish-line hardware and RFID readers
 - [CONTRIBUTING.md](CONTRIBUTING.md): development setup, tests, commits, releases
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 

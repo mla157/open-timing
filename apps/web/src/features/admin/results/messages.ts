@@ -39,6 +39,16 @@ export const de = {
   exportText: 'Die Zeiten sind auf die Zeitauflösung der Veranstaltung gekürzt: {resolution}.',
   exportCsv: 'Ergebnisse als CSV herunterladen',
   exportPdf: 'Ergebnisse als PDF herunterladen',
+  exportExcel: 'Ergebnisse als Excel herunterladen',
+  notifyHeading: 'Teilnehmende benachrichtigen',
+  notifyText:
+    'Sendet allen Angemeldeten mit E-Mail-Adresse den Link zur Ergebnisseite. Jede Adresse erhält nur eine E-Mail; anonymisierte Anmeldungen werden übersprungen.',
+  notifyUnpublished: 'Veröffentlichen Sie zuerst die Ergebnisse.',
+  notifyAction: 'Benachrichtigung senden',
+  notifyAskTitle: 'Benachrichtigung senden?',
+  notifyAskBody:
+    'Alle Angemeldeten mit E-Mail-Adresse erhalten eine E-Mail mit dem Link zur Ergebnisseite. Das lässt sich nicht zurücknehmen.',
+  notifySent: 'Benachrichtigung: {sent} gesendet, {skipped} übersprungen, {failed} fehlgeschlagen.',
 };
 
 export const en: Translation<typeof de> = {
@@ -78,4 +88,14 @@ export const en: Translation<typeof de> = {
   exportText: 'The times are truncated to the time resolution of the event: {resolution}.',
   exportCsv: 'Download results as CSV',
   exportPdf: 'Download results as PDF',
+  exportExcel: 'Download results as Excel',
+  notifyHeading: 'Notify participants',
+  notifyText:
+    'Emails the results page link to every registered participant with an email contact. Each address receives one email; anonymized registrations are skipped.',
+  notifyUnpublished: 'Publish the results first.',
+  notifyAction: 'Send notification',
+  notifyAskTitle: 'Send the notification?',
+  notifyAskBody:
+    'Every registered participant with an email address receives an email with the results link. This cannot be undone.',
+  notifySent: 'Notification: {sent} sent, {skipped} skipped, {failed} failed.',
 };

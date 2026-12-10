@@ -1,0 +1,14 @@
+.start-list__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.start-list__count {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* The password prompt is shared with the results page, which owns its styles. */
+.start-list .results-password {
+  max-width: 28rem;
+}

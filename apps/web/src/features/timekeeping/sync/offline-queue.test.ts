@@ -277,6 +277,17 @@ describe('uploading in recording order (Req 6.5)', () => {
     expect((await queue.listPending()).map((r) => r.recordIdentifier)).toEqual(ids(1, 3));
     expect((await queue.listPending(2)).map((r) => r.recordIdentifier)).toEqual(ids(1, 2));
   });
+
+  it('discards a waiting record by identifier and reports one that is gone', async () => {
+    const { queue, server } = setup();
+    server.defaultOutcome = 'network';
+    for (let i = 0; i < 3; i += 1) await queue.record({ type: 'finish' });
+    expect(queue.getState().pending).toBe(3);
+    expect(await queue.discard(id(2))).toBe(true);
+    expect((await queue.listPending()).map((r) => r.recordIdentifier)).toEqual([id(1), id(3)]);
+    expect(queue.getState().pending).toBe(2);
+    expect(await queue.discard(id(2))).toBe(false);
+  });
 });
 
 describe('offline and retries (Req 6.4, 6.5)', () => {

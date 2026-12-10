@@ -1,0 +1,27 @@
+.demo-accounts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.demo-account__who {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.demo-account__who span {
+  color: var(--color-text-muted);
+}

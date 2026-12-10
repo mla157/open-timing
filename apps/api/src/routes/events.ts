@@ -7,12 +7,15 @@ import {
 } from '@open-timing/domain';
 import {
   AGE_BASES,
+  CERTIFICATE_LAYOUTS,
   EVENT_TYPES,
   GENDER_FILTERS,
   TIME_RESOLUTIONS,
   type AgeBasis,
   type AgeGroup,
+  type CertificateLayout,
   type Event,
+  type EventTemplate,
   type EventType,
   type GenderFilter,
   type TimeResolution,
@@ -24,6 +27,7 @@ import { requireAction, requireAuth } from '../auth/guards.js';
 import type { AppContext } from '../context.js';
 import type { Repositories } from '../db/repositories.js';
 import { AGE_GROUP_TEMPLATES, findTemplate } from '../events/age-group-templates.js';
+import { settingsFromEvent } from '../events/event-templates.js';
 import { eventTransaction, recalculateEventResults } from '../events/results-service.js';
 import { reassignAgeGroups, toEventView } from '../events/service.js';
 import { HttpError, errorResponseSchema, notFound } from '../http/errors.js';
@@ -61,6 +65,8 @@ const createBodySchema = {
     startInterval: { type: 'integer', minimum: 1 },
     maxRecordsPerNumber: { type: 'integer', minimum: 1 },
     transponderIntervalMs: { type: 'integer', minimum: 0 },
+    transponderCodeLength: { type: 'integer', minimum: 1, maximum: 100 },
+    templateId: { type: 'string', minLength: 1, maxLength: 100 },
   },
 } as const;
 
@@ -78,10 +84,16 @@ const patchBodySchema = {
         'Certificate text; null restores the default. A line starting with "# " is a heading. ' +
         `Placeholders: ${CERTIFICATE_PLACEHOLDERS.map((p) => `{${p}}`).join(' ')}.`,
     },
+    certificateLayout: {
+      type: ['string', 'null'],
+      enum: [...CERTIFICATE_LAYOUTS, null],
+      description: 'Orientation of the certificate PDF; null restores the default (landscape).',
+    },
     participantLimit: nullableInt(1),
     startInterval: nullableInt(1),
     maxRecordsPerNumber: nullableInt(1),
     transponderIntervalMs: nullableInt(0),
+    transponderCodeLength: { type: ['integer', 'null'], minimum: 1, maximum: 100 },
   },
 } as const;
 
@@ -103,12 +115,19 @@ interface EventBody {
   startInterval?: number;
   maxRecordsPerNumber?: number;
   transponderIntervalMs?: number;
+  transponderCodeLength?: number;
+  /** Copies the settings and age groups of a saved template into the new event (roadmap 4.6). */
+  templateId?: string;
 }
 type NullableKeys =
-  'participantLimit' | 'startInterval' | 'maxRecordsPerNumber' | 'transponderIntervalMs';
+  | 'participantLimit'
+  | 'startInterval'
+  | 'maxRecordsPerNumber'
+  | 'transponderIntervalMs'
+  | 'transponderCodeLength';
 type EventPatchBody = Partial<Omit<EventBody, NullableKeys>> & {
   [K in NullableKeys]?: number | null;
-} & { certificateTemplate?: string | null };
+} & { certificateTemplate?: string | null; certificateLayout?: CertificateLayout | null };
 
 interface AgeGroupBody {
   name: string;
@@ -209,7 +228,19 @@ export function registerEventRoutes(app: FastifyInstance, ctx: AppContext): void
       },
     },
     async (request, reply) => {
+      const templateId = request.body.templateId;
+      const template =
+        templateId === undefined ? undefined : await repos.eventTemplates.findById(templateId);
+      const isAdmin = request.auth?.user.roles.includes('administrator') === true;
+      if (
+        templateId !== undefined &&
+        (template === undefined || (!isAdmin && template.ownerId !== request.auth?.user.id))
+      ) {
+        throw notFound('Event template not found.');
+      }
       const b = applyEventDefaults(request.body);
+      const preset = template?.settings;
+      const abbreviateNames = b.abbreviateNames ?? preset?.abbreviateNames;
       const event: Event = {
         id: randomUUID(),
         ownerId: request.auth?.user.id ?? '',
@@ -219,7 +250,7 @@ export function registerEventRoutes(app: FastifyInstance, ctx: AppContext): void
         registrationDeadline: b.registrationDeadline,
         ...(b.participantLimit !== undefined ? { participantLimit: b.participantLimit } : {}),
         registrationOpen: b.registrationOpen ?? false,
-        type: b.type ?? 'individual_time_trial',
+        type: b.type ?? preset?.type ?? 'individual_time_trial',
         ...(b.startInterval !== undefined ? { startInterval: b.startInterval } : {}),
         ageBasis: b.ageBasis ?? 'event_date',
         timeResolution: b.timeResolution,
@@ -230,14 +261,22 @@ export function registerEventRoutes(app: FastifyInstance, ctx: AppContext): void
         ...(b.transponderIntervalMs !== undefined
           ? { transponderIntervalMs: b.transponderIntervalMs }
           : {}),
-        certificatesEnabled: b.certificatesEnabled ?? true,
-        ...(b.abbreviateNames !== undefined ? { abbreviateNames: b.abbreviateNames } : {}),
+        ...(b.transponderCodeLength !== undefined
+          ? { transponderCodeLength: b.transponderCodeLength }
+          : {}),
+        certificatesEnabled: b.certificatesEnabled ?? preset?.certificatesEnabled ?? true,
+        ...(abbreviateNames !== undefined ? { abbreviateNames } : {}),
         resultsPublished: false,
         emailConfirmationEnabled: b.emailConfirmationEnabled ?? false,
         privacyNotice: b.privacyNotice ?? DEFAULT_PRIVACY_NOTICE,
       };
       await ctx.store.transaction(async (r) => {
         await r.events.insert(event);
+        if (template !== undefined) {
+          for (const group of template.ageGroups) {
+            await r.ageGroups.insert({ id: randomUUID(), eventId: event.id, ...group });
+          }
+        }
         await audit(
           ctx,
           {
@@ -245,7 +284,10 @@ export function registerEventRoutes(app: FastifyInstance, ctx: AppContext): void
             entityId: event.id,
             action: 'event.create',
             userId: request.auth?.user.id,
-            details: { name: event.name },
+            details: {
+              name: event.name,
+              ...(template !== undefined ? { templateId: template.id } : {}),
+            },
           },
           r,
         );
@@ -307,6 +349,135 @@ export function registerEventRoutes(app: FastifyInstance, ctx: AppContext): void
         );
       });
       return reply.code(201).send({ event: await toEventView(repos, event) });
+    },
+  );
+
+  const templateSchema = {
+    type: 'object',
+    properties: {
+      id: { type: 'string' },
+      ownerId: { type: 'string' },
+      name: { type: 'string' },
+      settings: { type: 'object', additionalProperties: true },
+      ageGroups: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            genderFilter: { type: 'string', enum: [...GENDER_FILTERS] },
+            minValue: { type: 'integer' },
+            maxValue: { type: 'integer' },
+          },
+        },
+      },
+      createdAt: { type: 'integer' },
+    },
+  } as const;
+
+  app.get(
+    '/api/event-templates',
+    {
+      preHandler: requireAction('event.create'),
+      schema: {
+        tags: ['event templates'],
+        summary: 'Saved event templates of the caller',
+        response: {
+          200: {
+            type: 'object',
+            properties: { templates: { type: 'array', items: templateSchema } },
+          },
+        },
+      },
+    },
+    async (request) => ({
+      templates: await repos.eventTemplates.listByOwner(request.auth?.user.id ?? ''),
+    }),
+  );
+
+  app.post<{ Body: { eventId: string; name: string } }>(
+    '/api/event-templates',
+    {
+      preHandler: requireAction('event.create'),
+      schema: {
+        tags: ['event templates'],
+        summary:
+          'Save the settings and age groups of an event as a template (the event must be manageable)',
+        body: {
+          type: 'object',
+          required: ['eventId', 'name'],
+          additionalProperties: false,
+          properties: {
+            eventId: { type: 'string', minLength: 1 },
+            name: { type: 'string', minLength: 1, maxLength: 100, pattern: '\\S' },
+          },
+        },
+        response: {
+          201: { type: 'object', properties: { template: templateSchema } },
+          404: errorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const event = await loadManagedEvent(ctx, request.auth, request.body.eventId);
+      const groups = await repos.ageGroups.listByEvent(event.id);
+      const template: EventTemplate = {
+        id: randomUUID(),
+        ownerId: request.auth?.user.id ?? event.ownerId,
+        name: request.body.name.trim(),
+        settings: settingsFromEvent(event),
+        ageGroups: groups.map(({ name, genderFilter, minValue, maxValue }) => ({
+          name,
+          genderFilter,
+          minValue,
+          maxValue,
+        })),
+        createdAt: ctx.now(),
+      };
+      await repos.eventTemplates.insert(template);
+      await audit(ctx, {
+        entity: 'event_template',
+        entityId: template.id,
+        action: 'event_template.create',
+        userId: request.auth?.user.id,
+        details: { name: template.name, eventId: event.id, ageGroups: template.ageGroups.length },
+      });
+      return reply.code(201).send({ template });
+    },
+  );
+
+  app.delete<{ Params: { templateId: string } }>(
+    '/api/event-templates/:templateId',
+    {
+      preHandler: requireAction('event.create'),
+      schema: {
+        tags: ['event templates'],
+        summary: 'Delete a saved event template (owner or administrator)',
+        params: {
+          type: 'object',
+          required: ['templateId'],
+          properties: { templateId: { type: 'string' } },
+        },
+        response: { 204: { type: 'null' }, 404: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const template = await repos.eventTemplates.findById(request.params.templateId);
+      const isAdmin = request.auth?.user.roles.includes('administrator') === true;
+      if (template === undefined || (!isAdmin && template.ownerId !== request.auth?.user.id)) {
+        throw notFound('Event template not found.');
+      }
+      if (!(await repos.eventTemplates.delete(template.id))) {
+        throw notFound('Event template not found.');
+      }
+      await audit(ctx, {
+        entity: 'event_template',
+        entityId: template.id,
+        action: 'event_template.delete',
+        userId: request.auth?.user.id,
+        details: { name: template.name },
+      });
+      return reply.code(204).send();
     },
   );
 

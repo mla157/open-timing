@@ -21,6 +21,8 @@ describe('loadConfig', () => {
     expect(config.sessionTimeoutMs).toBe(60 * 60_000);
     expect(config.trustProxy).toBe(false);
     expect(config.smtp).toBeUndefined();
+    expect(config.backupGenerations).toBe(5);
+    expect(config.rateLimitStore).toBe('memory');
     expect(config.dataDir).toBe(path.resolve('./data'));
     expect(config.database).toEqual({
       kind: 'sqlite',
@@ -87,8 +89,15 @@ describe('loadConfig', () => {
     ['SMTP_PASSWORD', { SMTP_HOST: 'h', SMTP_FROM: 'a@b.c', SMTP_USER: 'u' }],
     ['SMTP_PORT', { SMTP_HOST: 'h', SMTP_FROM: 'a@b.c', SMTP_PORT: '0' }],
     ['SMTP_SECURE', { SMTP_HOST: 'h', SMTP_FROM: 'a@b.c', SMTP_SECURE: 'x' }],
+    ['BACKUP_GENERATIONS', { BACKUP_GENERATIONS: '-1' }],
+    ['BACKUP_GENERATIONS', { BACKUP_GENERATIONS: 'many' }],
+    ['RATE_LIMIT_STORE', { RATE_LIMIT_STORE: 'file' }],
   ])('rejects an invalid or missing setting and names %s (Req 11.3)', (setting, env) => {
     expect(settingOf(env)).toBe(setting);
+  });
+
+  it('accepts the database-backed rate-limit store', () => {
+    expect(loadConfig({ RATE_LIMIT_STORE: 'database' }).rateLimitStore).toBe('database');
   });
 
   it('puts the setting name in the error message', () => {

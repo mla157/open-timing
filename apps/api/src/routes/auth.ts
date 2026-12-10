@@ -198,7 +198,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
       // Check, verify and count run one at a time per account. Otherwise parallel guesses all
       // pass the limiter check before the first failure is counted (Req 10.5).
       const user = await loginAttempts.run(key, async () => {
-        const status = ctx.loginLimiter.check(key);
+        const status = await ctx.loginLimiter.check(key);
         if (status.blocked) {
           const seconds = Math.max(
             1,
@@ -215,7 +215,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
         const hash = found?.passwordHash ?? (await getDummyHash());
         const passwordOk = await verifyPassword(hash, request.body.password);
         if (found === undefined || !passwordOk || !found.active) {
-          const after = ctx.loginLimiter.recordFailure(key);
+          const after = await ctx.loginLimiter.recordFailure(key);
           if (found !== undefined) {
             await ctx.store.repos.users.update(found.id, {
               failedLoginCount: found.failedLoginCount + 1,
@@ -237,7 +237,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
           });
           throw new HttpError(401, 'invalid_credentials', GENERIC_LOGIN_ERROR);
         }
-        ctx.loginLimiter.recordSuccess(key);
+        await ctx.loginLimiter.recordSuccess(key);
         return found;
       });
       await ctx.store.repos.sessions.deleteIdleBefore(ctx.now() - ctx.config.sessionTimeoutMs);
@@ -323,7 +323,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
     async (request, reply) => {
       const email = normalizeEmail(request.body.email);
       // Same answer whether or not the account exists (Req 10.4).
-      const throttled = ctx.resetLimiter.recordFailure(`reset:${email}`).blocked;
+      const throttled = (await ctx.resetLimiter.recordFailure(`reset:${email}`)).blocked;
       const user = await ctx.store.repos.users.findByEmail(email);
       if (user !== undefined && user.active && !throttled) {
         await sendResetEmail(ctx, user, 'reset');
@@ -380,7 +380,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
         );
       });
       const user = await ctx.store.repos.users.findById(record.userId);
-      if (user !== undefined) ctx.loginLimiter.recordSuccess(`login:${user.email}`);
+      if (user !== undefined) await ctx.loginLimiter.recordSuccess(`login:${user.email}`);
       return reply.code(204).send();
     },
   );

@@ -256,9 +256,20 @@ export function registerTimeRecordRoutes(app: FastifyInstance, ctx: AppContext):
         });
 
         const stored = new Map<string, TimeRecordRow>();
+        const expectedCodeLength = fresh.transponderCodeLength;
         for (const added of ingested.added) {
-          const { auditTrail: _trail, ...row } = added;
+          const { auditTrail: _trail, ...fields } = added;
           void _trail;
+          // A read whose code length differs from the configured reader is kept but reviewed
+          // (roadmap 5.3): it may carry a prefix or a truncated code.
+          const row: TimeRecordRow = {
+            ...fields,
+            flaggedForReview:
+              fields.flaggedForReview ||
+              (expectedCodeLength !== undefined &&
+                fields.transponderCode !== undefined &&
+                fields.transponderCode.length !== expectedCodeLength),
+          };
           if (await r.timeRecords.insertIfAbsent(row)) stored.set(row.recordIdentifier, row);
         }
         if (stored.size > 0) await recalculateResults(r, fresh);

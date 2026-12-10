@@ -13,6 +13,18 @@ Which database you use decides the procedure:
 Make a backup before every upgrade and before every event. Store copies on another machine.
 Test a restore on a spare instance at least once, before you need it.
 
+## Automatic backups
+
+Before a migration changes the schema, the server writes a backup to `DATA_DIR/backups` and
+keeps the newest `BACKUP_GENERATIONS` generations (default 5; `0` turns it off, see
+[configuration.md](configuration.md)). For SQLite the backup is a consistent copy of the
+database file (taken with `VACUUM INTO`, so the WAL file is included); for PostgreSQL it is a
+JSON snapshot of every table with the applied migrations. Administrators can list and download
+them at `/admin/ops`.
+
+These backups protect against a failed upgrade, not against a lost disk or a mistaken deletion:
+the directory sits next to the database. Keep the copies described below on another machine.
+
 ## SQLite
 
 SQLite runs in WAL mode. Next to `open-timing.db`, the data directory holds `open-timing.db-wal`

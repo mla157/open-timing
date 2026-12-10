@@ -1,0 +1,39 @@
+.events-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.events-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-1);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.events-card:hover {
+  border-color: var(--color-primary);
+}
+
+.events-card__date {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.events-card__title {
+  font-size: var(--font-size-h2);
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.events-card__text {
+  color: var(--color-text-muted);
+}

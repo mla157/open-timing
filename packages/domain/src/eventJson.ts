@@ -204,6 +204,7 @@ function readEvent(o: Obj): { value: ExportedEvent; errors: string[] } {
     ...opt('maxRecordsPerNumber', r.optInt('maxRecordsPerNumber', 0)),
     syncThresholdMs: r.int('syncThresholdMs', 0),
     ...opt('transponderIntervalMs', r.optInt('transponderIntervalMs', 0)),
+    ...opt('transponderCodeLength', r.optInt('transponderCodeLength', 1)),
     certificatesEnabled: r.boolean('certificatesEnabled'),
     ...opt('certificateTemplate', r.optString('certificateTemplate')),
     resultsPublished: r.boolean('resultsPublished'),

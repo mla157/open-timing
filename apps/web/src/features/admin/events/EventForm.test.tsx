@@ -245,6 +245,21 @@ describe('event form: editing the event', () => {
     });
   });
 
+  it('fills lockout and code length from a transponder preset (roadmap 5.3)', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderAdmin(route, edit({ 'PATCH /api/events/e1': { body: { event } } }));
+    await screen.findByDisplayValue('Zeitfahren Testhausen');
+    await user.selectOptions(screen.getByLabelText(/RFID-System/), 'em4100');
+    expect((screen.getByLabelText(/Transponder-Sperrzeit/) as HTMLInputElement).value).toBe('2000');
+    expect((screen.getByLabelText(/Transponder-Code-Länge/) as HTMLInputElement).value).toBe('10');
+    await user.click(screen.getByRole('button', { name: 'Änderungen speichern' }));
+    expect(await screen.findByText('Die Änderungen wurden gespeichert.')).toBeTruthy();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+      transponderIntervalMs: 2000,
+      transponderCodeLength: 10,
+    });
+  });
+
   it('does not send a request when nothing changed', async () => {
     const user = userEvent.setup();
     const { calls } = renderAdmin(route, edit());
@@ -261,5 +276,80 @@ describe('event form: editing the event', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Datenschutzhinweis: Bitte füllen Sie dieses Feld aus.',
     );
+  });
+});
+
+describe('event templates (roadmap 4.6)', () => {
+  const template = {
+    id: 't1',
+    ownerId: 'u1',
+    name: 'Standard-Zeitfahren',
+    settings: {
+      type: 'individual_time_trial',
+      ageBasis: 'event_date',
+      timeResolution: 'hundredths',
+      startInterval: 30_000,
+      syncThresholdMs: 100,
+      certificatesEnabled: true,
+      emailConfirmationEnabled: true,
+      privacyNotice: 'Template notice',
+    },
+    ageGroups: [{ name: 'Men', genderFilter: 'male', minValue: 0, maxValue: 99 }],
+    createdAt: 0,
+  };
+
+  const fillRequired = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(screen.getByLabelText(/Name der Veranstaltung/), 'Bergzeitfahren');
+    fireEvent.change(screen.getByLabelText(/Datum der Veranstaltung/), {
+      target: { value: '2027-06-20' },
+    });
+    await user.type(screen.getByLabelText(/^Ort/), 'Hinterzarten');
+    fireEvent.change(screen.getByLabelText(/Anmeldeschluss/), {
+      target: { value: '2027-06-15T18:30' },
+    });
+  };
+
+  it('pre-fills the create form from a template and sends its id', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderAdmin('/admin/events/new', {
+      ...handlers(),
+      'GET /api/event-templates': { body: { templates: [template] } },
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Neue Veranstaltung' });
+    await user.selectOptions(await screen.findByLabelText('Vorlage'), 't1');
+    await user.click(screen.getByRole('button', { name: 'Anwenden' }));
+
+    expect((screen.getByLabelText(/Zeitauflösung/) as HTMLSelectElement).value).toBe('hundredths');
+    expect((screen.getByLabelText(/Startintervall/) as HTMLInputElement).value).toBe('30');
+    expect(screen.getByText(/Die Vorlage „Standard-Zeitfahren“ wurde übernommen/)).toBeTruthy();
+
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: 'Veranstaltung anlegen' }));
+    await screen.findByRole('heading', { level: 1, name: 'Einstellungen' });
+    expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({
+      templateId: 't1',
+      timeResolution: 'hundredths',
+      startInterval: 30_000,
+    });
+  });
+
+  it('saves the settings of an event as a template', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderAdmin('/admin/events/e1/settings', {
+      'GET /api/events/e1': { body: { event: makeEvent() } },
+      'POST /api/event-templates': { status: 201, body: { template } },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Als Vorlage speichern' }));
+    const form = within(await screen.findByRole('dialog', { name: 'Als Vorlage speichern' }));
+    const name = form.getByLabelText('Name der Vorlage');
+    await user.clear(name);
+    await user.type(name, 'Meine Vorlage');
+    await user.click(form.getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByText('Die Vorlage „Meine Vorlage“ wurde gespeichert.')).toBeTruthy();
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+      eventId: 'e1',
+      name: 'Meine Vorlage',
+    });
   });
 });

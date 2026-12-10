@@ -33,8 +33,13 @@ export const routes: RouteObject[] = [
       { path: 'reset-password', lazy: page(() => import('./features/reset-password')) },
 
       // Public pages (tasks 15.3, 15.4)
+      { path: 'events', lazy: page(() => import('./features/events')) },
       { path: 'events/:eventId/register', lazy: page(() => import('./features/registration')) },
       { path: 'events/:eventId/results', lazy: page(() => import('./features/results')) },
+      { path: 'events/:eventId/start-list', lazy: page(() => import('./features/start-list')) },
+      { path: 'events/:eventId', lazy: page(() => import('./features/event')) },
+      { path: 'changelog', lazy: page(() => import('./features/changelog')) },
+      { path: 'demo', lazy: page(() => import('./features/demo')) },
 
       // Own account (any signed-in user)
       {
