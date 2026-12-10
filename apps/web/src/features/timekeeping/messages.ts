@@ -90,6 +90,10 @@ export const de = {
     badgePending: 'Wartet auf Upload',
     badgeUncorrected: 'Unkorrigiert',
     badgeFlagged: 'Zur Prüfung markiert',
+    flaggedReason:
+      'Ungewöhnliche Eingabe oder nachträglich geänderte Zeit. Bitte prüfen und ggf. korrigieren.',
+    flaggedReasonCount:
+      'Die {ordinal}. Zeit für diese Startnummer, erlaubt sind höchstens {max}. Bitte prüfen.',
     badgeTransponder: 'Transponder',
     assign: 'Zuordnen',
     assignNamed: 'Zeit von {time} zuordnen',
@@ -257,6 +261,10 @@ export const en: Translation<typeof de> = {
     badgePending: 'Waiting for upload',
     badgeUncorrected: 'Uncorrected',
     badgeFlagged: 'Flagged for review',
+    flaggedReason:
+      'Unusual entry or a time that was changed afterwards. Please check and correct it if needed.',
+    flaggedReasonCount:
+      'Time {ordinal} for this start number, at most {max} allowed. Please check.',
     badgeTransponder: 'Transponder',
     assign: 'Assign',
     assignNamed: 'Assign the time of {time}',

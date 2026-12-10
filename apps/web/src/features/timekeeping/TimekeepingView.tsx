@@ -392,6 +392,7 @@ export function TimekeepingView({
             records={records}
             status={feed.status}
             error={feed.error}
+            maxRecordsPerNumber={event.maxRecordsPerNumber ?? DEFAULT_MAX_RECORDS_PER_NUMBER}
             onRetry={() => {
               void feed.reload();
             }}

@@ -42,6 +42,7 @@ export const de = {
     tenYear: 'Zehnjahresgruppen',
     fiveYear: 'Fünfjahresgruppen',
     youthAdults: 'Jugend und Erwachsene (alle Geschlechter)',
+    germanCyclingRoad: 'German Cycling (BDR) Straßenradsport',
   },
   form: {
     createTitle: 'Altersklasse hinzufügen',
@@ -98,6 +99,7 @@ export const en: Translation<typeof de> = {
     tenYear: 'Ten-year bands',
     fiveYear: 'Five-year bands',
     youthAdults: 'Youth and adults (all genders)',
+    germanCyclingRoad: 'German Cycling (BDR) road racing',
   },
   form: {
     createTitle: 'Add age group',

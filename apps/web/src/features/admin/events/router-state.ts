@@ -7,6 +7,7 @@
 /** State for the event page (`/admin/events/:eventId/…`). */
 export type EventPageState =
   | { notice: 'created' }
+  | { notice: 'cloned' }
   | {
       notice: 'imported';
       counts: { ageGroups: number; registrations: number; timeRecords: number };
@@ -24,6 +25,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function readEventPageState(state: unknown): EventPageState | undefined {
   if (!isRecord(state)) return undefined;
   if (state['notice'] === 'created') return { notice: 'created' };
+  if (state['notice'] === 'cloned') return { notice: 'cloned' };
   const counts = state['counts'];
   if (state['notice'] === 'imported' && isRecord(counts)) {
     const number = (key: string): number =>

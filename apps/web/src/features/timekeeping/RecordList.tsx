@@ -4,7 +4,7 @@ import { Button } from '../../components/Button';
 import { Loading } from '../../components/Loading';
 import { describeError, useI18n, type Translate } from '../../i18n';
 import { formatTimeOfDay } from './clock';
-import { participantName, type DisplayRecord } from './display-records';
+import { participantName, recordOrdinal, type DisplayRecord } from './display-records';
 import type { FeedStatus } from './use-record-feed';
 
 /** The list shows the newest records only; the page would grow without end at a big event. */
@@ -32,6 +32,8 @@ export interface RecordListProps {
   records: readonly DisplayRecord[];
   status: FeedStatus;
   error: unknown;
+  /** Maximum records per start number and type; explains the review flag. */
+  maxRecordsPerNumber: number;
   onRetry(): void;
   onAssign(record: DisplayRecord): void;
 }
@@ -45,7 +47,14 @@ function Badge({ children }: { children: ReactNode }) {
  * upload (Req 5.9, 6.4). A card per record instead of a table keeps the list inside 360 px
  * (Req 6.1). Every record that has no registration offers "assign" (Req 5.3, 17.8).
  */
-export function RecordList({ records, status, error, onRetry, onAssign }: RecordListProps) {
+export function RecordList({
+  records,
+  status,
+  error,
+  maxRecordsPerNumber,
+  onRetry,
+  onAssign,
+}: RecordListProps) {
   const { t, format } = useI18n();
   const shown = records.slice(0, MAX_SHOWN_RECORDS);
   let body: ReactNode;
@@ -75,6 +84,16 @@ export function RecordList({ records, status, error, onRetry, onAssign }: Record
         <ol className="timekeeping-records">
           {shown.map((record) => {
             const time = formatTimeOfDay(format, record.effectiveTimeMs, 3);
+            // Why a record is flagged: the n-th time for a number beyond the maximum, or a
+            // generic hint when the device cannot tell (unassigned, corrected by an organizer).
+            const ordinal = record.flaggedForReview ? recordOrdinal(record, records) : undefined;
+            const reason =
+              ordinal !== undefined && ordinal > maxRecordsPerNumber
+                ? t('timekeeping.records.flaggedReasonCount', {
+                    ordinal,
+                    max: maxRecordsPerNumber,
+                  })
+                : t('timekeeping.records.flaggedReason');
             return (
               <li key={record.recordIdentifier} className="timekeeping-records__item">
                 <p className="timekeeping-records__head">
@@ -98,6 +117,9 @@ export function RecordList({ records, status, error, onRetry, onAssign }: Record
                       <Badge>{t('timekeeping.records.badgeTransponder')}</Badge>
                     ) : null}
                   </p>
+                ) : null}
+                {record.flaggedForReview ? (
+                  <p className="timekeeping-records__reason">{reason}</p>
                 ) : null}
                 {record.unassigned && record.id !== undefined ? (
                   <Button

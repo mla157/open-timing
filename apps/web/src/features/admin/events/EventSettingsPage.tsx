@@ -12,7 +12,7 @@ import { DownloadButton } from '../lib/download';
 import { useNotice } from '../lib/notice';
 import { useEvent } from './event-context';
 import { EventForm } from './EventForm';
-import { readEventPageState } from './router-state';
+import { readEventPageState, type EventPageState } from './router-state';
 
 interface Confirmation {
   registrationCount: number;
@@ -49,6 +49,22 @@ export default function EventSettingsPage() {
   const deadlinePassed = Date.now() > event.registrationDeadline;
   const limitReached =
     event.participantLimit !== undefined && event.registrationCount >= event.participantLimit;
+
+  const cloneEvent = async () => {
+    setBusy(true);
+    try {
+      const copy = await api.events.clone(event.id, {
+        name: `${event.name}${t('admin.events.settings.cloneSuffix')}`,
+      });
+      void navigate(`/admin/events/${encodeURIComponent(copy.id)}/settings`, {
+        state: { notice: 'cloned' } satisfies EventPageState,
+      });
+    } catch (error) {
+      show(describeError(t, error), { variant: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const toggleRegistration = async () => {
     setBusy(true);
@@ -155,6 +171,9 @@ export default function EventSettingsPage() {
       {passed?.notice === 'created' ? (
         <Alert variant="success">{t('admin.events.settings.created')}</Alert>
       ) : null}
+      {passed?.notice === 'cloned' ? (
+        <Alert variant="success">{t('admin.events.settings.cloned')}</Alert>
+      ) : null}
       {passed?.notice === 'imported' ? (
         <Alert variant="success">
           {t('admin.events.settings.imported', {
@@ -238,6 +257,15 @@ export default function EventSettingsPage() {
         >
           {t('admin.events.settings.exportJson')}
         </DownloadButton>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => {
+            void cloneEvent();
+          }}
+        >
+          {t('admin.events.settings.clone')}
+        </Button>
       </section>
 
       <section className="stack admin-danger" aria-labelledby={`${headings}-danger`}>

@@ -197,6 +197,22 @@ describe('event settings page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Veranstaltung' })).toBeTruthy();
   });
 
+  it('duplicates the event and switches to the copy', async () => {
+    const user = userEvent.setup();
+    const copy = makeEvent({ id: 'e2', name: 'Frühjahrszeitfahren (Kopie)' });
+    const { calls } = renderAdmin(route, {
+      ...base(),
+      'POST /api/events/e1/clone': { body: { event: copy } },
+      // The copy's own page is opened after the clone.
+      'GET /api/events/e2': { body: { event: copy } },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Veranstaltung duplizieren' }));
+    const cloneCall = calls.find((call) => call.path === '/api/events/e1/clone');
+    expect(cloneCall?.body).toEqual({ name: 'Frühjahrszeitfahren (Kopie)' });
+    // The page of the copy opens with the notice (the GET of the copy is not part of this test).
+    expect(await screen.findByText(/Die Veranstaltung wurde kopiert\./)).toBeTruthy();
+  });
+
   describe('registration open and closed (Req 2.3)', () => {
     it('closes registration at once and tells the organizer', async () => {
       const user = userEvent.setup();

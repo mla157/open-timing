@@ -7,7 +7,7 @@ coding agents should read `AGENTS.md` at the repository root.
 
 - All specification tasks (`tasks.md`, tasks 1 to 18) are implemented. From the repository root,
   `typecheck`, `lint`, `format:check`, `build`, `npm test` and `npm run test:e2e` are green: 89 test
-  files, 1418 tests pass, 115 skipped (PostgreSQL cases without `TEST_POSTGRES_URL`), and 7
+  files, 1431 tests pass, 116 skipped (PostgreSQL cases without `TEST_POSTGRES_URL`), and 7
   Playwright tests in Chromium.
 - Releases: v1.0.0, v1.0.1, v1.0.2 (2026-12-09). Multi-architecture Docker images (linux/amd64 and
   linux/arm64) are published on Docker Hub for 1.0.2 with tags `latest`, `1.0` and `1.0.2`; the
@@ -41,6 +41,10 @@ coding agents should read `AGENTS.md` at the repository root.
   event-import drop zone. The offline-ready banner is remembered per device. The page footer
   shows the running version and, in Docker builds, a link to the exact commit, plus the GitHub
   repository.
+- Timekeeping says why a record is flagged for review, the public results page refreshes itself
+  every 20 s while published, events can be duplicated (settings and age groups, no
+  registrations or times), and the start-list form previews how many registrations will receive
+  a start number. The age-group templates include the German Cycling (BDR) road racing classes.
 - The home page is a real landing page: hero with facts, feature cards, the three steps of an
   event, and a race-day infographic (start line, finish-time bars, rank chips) — in German and
   English. Signed-in visitors still see their events with direct timekeeping links first.

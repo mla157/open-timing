@@ -243,6 +243,10 @@ export default function StartListPage() {
                       }}
                     />
                     <div>
+                      {/* What the button will do, before it is pressed. */}
+                      <p className="admin-start-list__preview">
+                        {t('admin.startList.form.preview', { count: pending.length })}
+                      </p>
                       <Button type="submit" disabled={busy}>
                         {t(
                           assigned === 0

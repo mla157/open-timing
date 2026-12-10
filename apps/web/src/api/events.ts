@@ -26,6 +26,12 @@ export function eventsApi(client: ApiClient) {
       ),
     create: (input: CreateEventInput) =>
       event(client.json<{ event: EventView }>('POST', '/api/events', { body: input })),
+    /**
+     * Copies the event with its settings and age groups. Registrations, times and results stay
+     * with the original; the copy starts closed and unpublished.
+     */
+    clone: (eventId: string, input: { name?: string } = {}) =>
+      event(client.json<{ event: EventView }>('POST', `${one(eventId)}/clone`, { body: input })),
     update: (eventId: string, input: UpdateEventInput) =>
       event(client.json<{ event: EventView }>('PATCH', one(eventId), { body: input })),
     /** The public registration form reflects the change immediately (Req 2.3). */

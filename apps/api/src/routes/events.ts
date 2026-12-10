@@ -254,6 +254,62 @@ export function registerEventRoutes(app: FastifyInstance, ctx: AppContext): void
     },
   );
 
+  app.post<{ Params: { eventId: string }; Body: { name?: string } }>(
+    '/api/events/:eventId/clone',
+    {
+      preHandler: manage,
+      schema: {
+        tags: ['events'],
+        summary:
+          'Copy an event with its settings and age groups (no registrations, times or results)',
+        params: eventParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { name: { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' } },
+        },
+        response: {
+          201: eventResponse,
+          403: errorResponseSchema,
+          404: errorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const source = await loadManagedEvent(ctx, request.auth, request.params.eventId);
+      // The access password is not copied: the copy is a fresh, unprotected event.
+      const { accessPasswordHash: _password, ...rest } = source;
+      void _password;
+      const event: Event = {
+        ...rest,
+        id: randomUUID(),
+        ownerId: request.auth?.user.id ?? source.ownerId,
+        name: request.body?.name?.trim() ?? source.name,
+        // A copy starts closed and unpublished; the organizer reviews it first.
+        registrationOpen: false,
+        resultsPublished: false,
+      };
+      await ctx.store.transaction(async (r) => {
+        await r.events.insert(event);
+        for (const group of await r.ageGroups.listByEvent(source.id)) {
+          await r.ageGroups.insert({ ...group, id: randomUUID(), eventId: event.id });
+        }
+        await audit(
+          ctx,
+          {
+            entity: 'event',
+            entityId: event.id,
+            action: 'event.clone',
+            userId: request.auth?.user.id,
+            details: { sourceEventId: source.id },
+          },
+          r,
+        );
+      });
+      return reply.code(201).send({ event: await toEventView(repos, event) });
+    },
+  );
+
   app.get<{ Params: { eventId: string } }>(
     '/api/events/:eventId',
     {

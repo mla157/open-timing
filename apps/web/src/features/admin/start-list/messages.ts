@@ -32,6 +32,8 @@ export const de = {
     intervalHint:
       'Abstand zwischen zwei Startzeiten, zum Beispiel 30 oder 0,5. Leer lassen, um das Intervall der Veranstaltung zu verwenden.',
     intervalRequired: 'Bitte geben Sie ein Startintervall an. Die Veranstaltung hat keines.',
+    preview_one: 'Beim Absenden erhält {count} Anmeldung Startnummer und Startzeit.',
+    preview_other: 'Beim Absenden erhalten {count} Anmeldungen Startnummer und Startzeit.',
     generate: 'Startliste erzeugen',
     regenerate: 'Fehlende Startnummern ergänzen',
   },
@@ -94,6 +96,8 @@ export const en: Translation<typeof de> = {
     intervalHint:
       'Time between two start times, for example 30 or 0.5. Leave empty to use the interval of the event.',
     intervalRequired: 'Please enter a start interval. The event has none.',
+    preview_one: 'When submitted, {count} registration receives a start number and time.',
+    preview_other: 'When submitted, {count} registrations receive a start number and time.',
     generate: 'Generate start list',
     regenerate: 'Add missing start numbers',
   },

@@ -358,3 +358,10 @@ html[data-outdoor='true'] .timekeeping-action {
     box-shadow: var(--shadow-up);
   }
 }
+
+/* Why a record is flagged for review (shown under its badges). */
+.timekeeping-records__reason {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}

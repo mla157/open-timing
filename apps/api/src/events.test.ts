@@ -121,6 +121,48 @@ function suite(kind: DbKind, skip: boolean): void {
         expect((await call('GET', '/api/events')).status).toBe(401);
       });
 
+      it('copies an event with its settings and age groups, but no registrations (clone)', async () => {
+        const { createEvent, org, other, call, person, publicRegister } = await setup();
+        const event = await createEvent({ name: 'Original', startInterval: 20_000 });
+        const id = event['id'] as string;
+        await call('POST', `/api/events/${id}/age-groups`, org.cookie, {
+          name: 'Men',
+          genderFilter: 'male',
+          minValue: 0,
+          maxValue: 99,
+        });
+        expect((await publicRegister(id, person(1))).status).toBe(201);
+
+        const cloned = await call('POST', `/api/events/${id}/clone`, org.cookie, {
+          name: 'Original (copy)',
+        });
+        expect(cloned.status).toBe(201);
+        const copy = cloned.json().event;
+        expect(copy.id).not.toBe(id);
+        expect(copy).toMatchObject({
+          name: 'Original (copy)',
+          startInterval: 20_000,
+          ownerId: org.id,
+          // A copy starts closed and unpublished, without the registrations of the original.
+          registrationOpen: false,
+          resultsPublished: false,
+          registrationCount: 0,
+        });
+        const groups = await call('GET', `/api/events/${copy.id}/age-groups`, org.cookie);
+        expect(groups.json().ageGroups.map((g: Json) => g.name)).toEqual(['Men']);
+        // The original keeps its registration; the copy has none.
+        expect((await call('GET', `/api/events/${id}`, org.cookie)).json().event).toMatchObject({
+          registrationCount: 1,
+        });
+        expect(
+          (await call('GET', `/api/events/${copy.id}/registrations`, org.cookie)).json()
+            .registrations,
+        ).toHaveLength(0);
+        // Only the owner (or an administrator) may copy it.
+        expect((await call('POST', `/api/events/${id}/clone`, other.cookie, {})).status).toBe(403);
+        expect((await call('POST', '/api/events/nope/clone', org.cookie, {})).status).toBe(404);
+      });
+
       it('lets organizers manage only their own events; administrators all (Req 2.2)', async () => {
         const { createEvent, org, other, admin, call } = await setup();
         const event = await createEvent();

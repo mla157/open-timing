@@ -92,6 +92,10 @@ export const de = {
     title: 'Einstellungen',
     created:
       'Die Veranstaltung wurde angelegt. Nächster Schritt: Legen Sie die Altersklassen fest.',
+    cloned:
+      'Die Veranstaltung wurde kopiert. Prüfen Sie Datum, Anmeldefrist und Einstellungen; die Anmeldung ist noch geschlossen.',
+    clone: 'Veranstaltung duplizieren',
+    cloneSuffix: ' (Kopie)',
     imported:
       'Die Veranstaltung wurde importiert. Anmeldungen: {registrations}, Altersklassen: {ageGroups}, Zeiterfassungen: {timeRecords}.',
     importedUnpublished:
@@ -233,6 +237,10 @@ export const en: Translation<typeof de> = {
   settings: {
     title: 'Settings',
     created: 'The event was created. Next step: define the age groups.',
+    cloned:
+      'The event was copied. Check the date, the registration deadline and the settings; registration is still closed.',
+    clone: 'Duplicate event',
+    cloneSuffix: ' (copy)',
     imported:
       'The event was imported. Registrations: {registrations}, age groups: {ageGroups}, time records: {timeRecords}.',
     importedUnpublished:

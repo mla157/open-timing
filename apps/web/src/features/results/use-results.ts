@@ -35,6 +35,13 @@ const requestOptions = (ageGroupId: string | undefined, locale: string) => ({
 });
 
 /**
+ * How often the public results are asked for again while they are shown. The page is a snapshot
+ * of the server; timekeepers keep recording during the event, so it refreshes itself quietly
+ * (the table stays in place while the new answer loads).
+ */
+export const RESULTS_REFRESH_MS = 20_000;
+
+/**
  * Loads the public results of an event, of one age group when `ageGroupId` is set, with the
  * times formatted for `locale` by the server (Req 13.5, 19.8). A new request starts when any of
  * them changes, and the one before it is cancelled.
@@ -101,6 +108,22 @@ export function useResults(
   const reload = useCallback(() => {
     setReloads((count) => count + 1);
   }, []);
+
+  // Live results: while the published list is shown, refresh it in the background. A hidden
+  // tab waits and refreshes as soon as it is shown again.
+  const published = view.kind === 'published';
+  useEffect(() => {
+    if (!published) return undefined;
+    const tick = () => {
+      if (document.visibilityState === 'visible') reload();
+    };
+    const timer = window.setInterval(tick, RESULTS_REFRESH_MS);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [published, reload]);
   const requirePassword = useCallback(() => {
     setView({ kind: 'password' });
   }, []);

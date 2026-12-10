@@ -108,6 +108,30 @@ function fromDevice(record: QueuedRecord, index: RegistrationIndex<Participant>)
 }
 
 /**
+ * 1-based position of a record among the records of the same start number and type, oldest
+ * first. Undefined when the record has no start number. Explains a review flag: the n-th time
+ * for a number is the one that exceeded the maximum.
+ */
+export function recordOrdinal(
+  record: DisplayRecord,
+  records: readonly DisplayRecord[],
+): number | undefined {
+  const numberOf = (other: DisplayRecord): number | undefined =>
+    other.startNumber ?? other.participant?.startNumber;
+  const number = numberOf(record);
+  if (number === undefined) return undefined;
+  const same = records
+    .filter((other) => numberOf(other) === number && other.type === record.type)
+    .sort(
+      (a, b) =>
+        a.effectiveTimeMs - b.effectiveTimeMs ||
+        a.recordIdentifier.localeCompare(b.recordIdentifier),
+    );
+  const index = same.findIndex((other) => other.recordIdentifier === record.recordIdentifier);
+  return index < 0 ? undefined : index + 1;
+}
+
+/**
  * The records to show, newest effective time first. The server's version of a record wins over
  * the copy on the device (same `recordIdentifier`), so a record that was just uploaded does not
  * show twice, and a correction by an organizer shows its corrected time.
