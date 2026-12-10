@@ -113,25 +113,19 @@ in `responsive.test.ts`.
 The Playwright suite in `e2e/` runs in a real Chromium against the built app (see
 `CONTRIBUTING.md`): first-run setup, login and logout, the account page, event creation, public
 registration, the start list, recording start and finish times, publishing results, the public
-results page and the 360 px layout. It runs in CI on every pull request and push to `main`.
+results page and the 360 px layout. It also checks accessibility with axe in the browser (where
+colour contrast and rendered sizes exist), in the normal display, the dark scheme and outdoor
+mode: no WCAG 2.0/2.1 A/AA violations, touch targets of at least 44 by 44 px at 360 px and at
+200 % text size, and a visible focus ring on every keyboard stop. It runs in CI on every pull
+request and push to `main`.
 
-Everything else that jsdom cannot check is still worth a manual look before a release. Use a
+What the browser suite still cannot judge is left to a manual look before a release. Use a
 360 px wide viewport, with and without outdoor mode (`html[data-outdoor="true"]`), in German and
 English.
 
-- **No horizontal scroll at 360 px** (Req 6.1, 20.4): `document.documentElement.scrollWidth`
-  equals `clientWidth` on the timekeeping view with records, warnings and a long station name,
-  on the results page, the registration form and the backend lists. Include outdoor mode with
-  the largest clock text (`12:34:56.789`) and a seven digit start number, which are the widest
-  content of the app.
-- **Rendered target size** (Req 6.2): `getBoundingClientRect()` of the start and finish buttons
-  and of both options of the type switch is at least 44 by 44 px, also at a browser text size
-  of 200 %.
-- **Contrast in sunlight** (Req 20.2): the ratios are computed from the tokens, but how a screen
-  looks in direct sun depends on the device and its brightness. Check outdoor mode outdoors on a
-  phone, and with axe `color-contrast` in a real browser, which jsdom cannot run.
-- **Focus ring**: the ring is visible on every control, also on the radio button of the type
-  switch (the ring is drawn on its option), the sort buttons of tables and inside dialogs.
+- **Contrast in sunlight** (Req 20.2): how a screen looks in direct sun depends on the device
+  and its brightness. axe checks the computed ratios, but check outdoor mode outdoors on a
+  phone.
 - **Tab order and screen readers**: Tab order follows the visual order at 360 px (the cards of
   the results page, wrapped rows of the timekeeping view); VoiceOver, TalkBack and NVDA announce
   the live regions (last recorded time, check of the start number, new records).
@@ -143,4 +137,6 @@ English.
 The production build registers a service worker that precaches the app shell and answers every
 page navigation with `index.html` (`src/pwa/workbox-options.ts`). It never caches `/api` or
 `/health`. A new version waits until the user clicks "Update now". `AuthProvider` keeps the last
-session on the device, so the timekeeping view opens without a network.
+session on the device, so the timekeeping view opens without a network. The public registration
+page caches the event data after its first successful load and queues registrations taken
+without a connection, sending them when it returns (`src/features/registration/offline.ts`).

@@ -1,13 +1,14 @@
 # open-timing: execution status
 
-Updated 2026-12-10. Nothing is running. The specification migrated from `.kiro/` to `docs/spec/`;
+Updated 2026-12-11. Nothing is running. The specification migrated from `.kiro/` to `docs/spec/`;
 coding agents should read `AGENTS.md` at the repository root.
 
 ## Done and verified
 
 - All specification tasks (`tasks.md`, tasks 1 to 18) are implemented. From the repository root,
-  `typecheck`, `lint`, `format:check`, `build` and `npm test` are green: 119 test files,
-  1624 tests pass and 145 are skipped (PostgreSQL cases without `TEST_POSTGRES_URL`).
+  `typecheck`, `lint`, `format:check`, `build`, `npm test` and `npm run test:e2e` are green: 119 test
+  files, 1624 tests pass, 145 skipped (PostgreSQL cases without `TEST_POSTGRES_URL`), and 13
+  Playwright tests in Chromium.
 - Releases: v1.0.0, v1.0.1, v1.0.2 (2026-12-09). Multi-architecture Docker images (linux/amd64 and
   linux/arm64) are published on Docker Hub for 1.0.2 with tags `latest`, `1.0` and `1.0.2`; the
   source archive and checksum are attached to each GitHub release.
@@ -32,14 +33,14 @@ coding agents should read `AGENTS.md` at the repository root.
 - Administrators have an audit log viewer at `/admin/audit` with pagination.
 - The timekeeping view has a back link and remembers the last start/finish type; an optional
   device setting keeps the typed start number after a record.
-- Visual design pass: stopwatch logo in the header, indigo primary palette, dark scheme via
-  `prefers-color-scheme` (outdoor mode still wins), elevation tokens and card/table/dialog
-  shadows, pill tabs and status badges with dots, designed empty states, table skeletons, a
-  polished timekeeping view (sticky record buttons on phones, start/finish icons with colour
-  hints, mono clock digits, saved flash), a results page with rank chips and mono times, and an
-  event-import drop zone. The offline-ready banner is remembered per device. The page footer
-  shows the running version and, in Docker builds, a link to the exact commit, plus the GitHub
-  repository.
+- Visual design pass: stopwatch logo in the header, indigo primary palette, a dark scheme (the
+  display can be switched per device between light, dark and the system setting), elevation
+  tokens and card/table/dialog shadows, pill tabs and status badges with dots, designed empty
+  states, table skeletons, a polished timekeeping view (sticky record buttons on phones,
+  start/finish icons with colour hints, mono clock digits, saved flash), a results page with rank
+  chips and mono times, and an event-import drop zone. The offline-ready banner is remembered per
+  device. The page footer shows the running version and, in Docker builds, a link to the exact
+  commit, plus the GitHub repository.
 - Timekeeping says why a record is flagged for review, stored records can be corrected in the
   list (time, type, review flag - audited), the public results page refreshes itself
   every 20 s while published, events can be duplicated (settings and age groups, no
@@ -58,7 +59,11 @@ coding agents should read `AGENTS.md` at the repository root.
   English. Signed-in visitors still see their events with direct timekeeping links first.
 - Playwright browser tests (`e2e/`, `npm run test:e2e`) run in CI on Chromium: first-run setup,
   login/logout, the account page, event creation, public registration, start list, recording
-  start/finish times, publishing results, the public results page and the 360 px layout.
+  start/finish times, publishing results, the public results page and the 360 px layout. They also
+  run axe in the browser (where colour contrast and rendered sizes exist) on the public and
+  admin pages, in the dark scheme and in outdoor mode, check that the start/finish buttons and
+  the type switch are at least 44 by 44 px at 360 px and at 200 % text size, and that every
+  keyboard stop shows a focus ring.
 - Roadmap phase 7 (product and community): every event has a public page (`/events/:id`) linking
   registration, the new public start list and results; the start list is served by
   `GET /api/public/events/:id/start-list` (abbreviated names, results access password, no contact
@@ -81,20 +86,23 @@ coding agents should read `AGENTS.md` at the repository root.
   and every event downloads as an iCalendar file; registrations import from Excel files and the
   registrations and results export as Excel too; and certificates print portrait or landscape as
   configured per event.
+- Roadmap phase 6 (accessibility, i18n and platform): the browser suite checks accessibility with
+  axe in the dark scheme and outdoor mode, plus touch-target sizes and focus rings; the interface
+  is also available in French (a new language is one file under `apps/web/src/i18n/locales/`);
+  the display can be switched per device between light, dark and the system setting; the public
+  registration page works at a desk without connectivity (the last loaded event page is cached
+  on the device and registrations are queued and sent when the connection returns); and the
+  toolchain is Vite 8 with vitest 5 and `@types/node` 22, with the vitest config using one project
+  per environment instead of the removed `environmentMatchGlobs`.
 
 ## Open items
 
-1. **Browser checks beyond the smoke test.** The Playwright suite covers the main happy path and
-   360 px, but not rendered target sizes, focus rings, outdoor mode or axe `color-contrast` in a
-   real browser. The manual checklist remains in `apps/web/README.md` ("Browser checks").
-2. **Release PRs need manual approval.** The release pull requests are authored by
+1. **Release PRs need manual approval.** The release pull requests are authored by
    `github-actions[bot]`, so their CI required approval that expired unapproved (v1.0.1 and v1.0.2).
    Setting the `RELEASE_PLEASE_TOKEN` secret makes the PR run CI without approval; consider also
    requiring status checks on `main`.
-3. **Stale tag.** `0.1` is a leftover non-semver tag next to `v1.0.0`; delete it locally and on the
+2. **Stale tag.** `0.1` is a leftover non-semver tag next to `v1.0.0`; delete it locally and on the
    remote.
-4. **Toolchain.** vitest and Vite are pinned to each other (Vite 5); bump them together.
-   `@types/node` is still 20 while the runtime requires Node 22 or newer.
 
 Known limitations documented in `README.md` (rate-limit counters in memory by default, no rate
 limit on the public certificate endpoint, access password minimum length 4, shared client address
