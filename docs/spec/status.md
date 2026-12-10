@@ -1,14 +1,13 @@
 # open-timing: execution status
 
-Updated 2026-12-09. Nothing is running. The specification migrated from `.kiro/` to `docs/spec/`;
+Updated 2026-12-10. Nothing is running. The specification migrated from `.kiro/` to `docs/spec/`;
 coding agents should read `AGENTS.md` at the repository root.
 
 ## Done and verified
 
 - All specification tasks (`tasks.md`, tasks 1 to 18) are implemented. From the repository root,
-  `typecheck`, `lint`, `format:check`, `build`, `npm test` and `npm run test:e2e` are green: 89 test
-  files, 1431 tests pass, 116 skipped (PostgreSQL cases without `TEST_POSTGRES_URL`), and 7
-  Playwright tests in Chromium.
+  `typecheck`, `lint`, `format:check`, `build` and `npm test` are green: 117 test files,
+  1605 tests pass and 144 are skipped (PostgreSQL cases without `TEST_POSTGRES_URL`).
 - Releases: v1.0.0, v1.0.1, v1.0.2 (2026-12-09). Multi-architecture Docker images (linux/amd64 and
   linux/arm64) are published on Docker Hub for 1.0.2 with tags `latest`, `1.0` and `1.0.2`; the
   source archive and checksum are attached to each GitHub release.
@@ -72,6 +71,13 @@ coding agents should read `AGENTS.md` at the repository root.
   be imported from a CSV file and the users page has a role and grant overview;
   `RATE_LIMIT_STORE=database` keeps lockouts across restarts; and an event can be saved as a
   template (settings and age groups) that pre-fills the next event.
+- Roadmap phase 3 (results and communication): championship series aggregate several events per
+  age group (sum of ranks or the best N, with a minimum number of scored events; see
+  `docs/spec/series-ranking.md`); the results page emails its public link to registered
+  participants with an email contact; upcoming events with open registration are listed publicly
+  and every event downloads as an iCalendar file; registrations import from Excel files and the
+  registrations and results export as Excel too; and certificates print portrait or landscape as
+  configured per event.
 
 ## Open items
 
