@@ -1,35 +1,17 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
+import { expectNoAxeViolations } from './axe';
+import { ADMIN, ensureAdmin, login, openTimekeeping } from './support';
 
-const ADMIN = {
-  email: 'admin@example.org',
-  name: 'E2E Admin',
-  password: 'e2e password 123',
-};
-
-async function login(page: Page): Promise<void> {
-  await page.goto('/login');
-  await page.getByLabel(/^Email address/).fill(ADMIN.email);
-  await page.getByLabel(/^Password/).fill(ADMIN.password);
-  await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(page).toHaveURL(/\/admin$/);
-}
+/** Set by the smoke chain and reused by the accessibility checks below. */
+let eventId = '';
 
 /**
  * A browser-level smoke test of the flows that jsdom cannot check: the real setup form, the
  * session cookie, navigation, the account page and the responsive layout at 360 px.
  */
 test.describe.serial('browser smoke', () => {
-  let eventId = '';
-
   test('creates the first administrator on a fresh instance', async ({ page }) => {
-    await page.goto('/');
-    await expect(page).toHaveURL(/\/setup$/);
-    await expect(page.getByRole('heading', { name: 'First-run setup' })).toBeVisible();
-    await page.getByLabel(/^Your name/).fill(ADMIN.name);
-    await page.getByLabel(/^Email address/).fill(ADMIN.email);
-    await page.getByLabel(/^Password/).fill(ADMIN.password);
-    await page.getByLabel(/^Repeat the password/).fill(ADMIN.password);
-    await page.getByRole('button', { name: 'Create administrator' }).click();
+    await ensureAdmin(page);
     await expect(page).toHaveURL(/\/admin$/);
 
     // The footer names the version, links the commit and the repository.
@@ -143,5 +125,125 @@ test.describe.serial('browser smoke', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+});
+
+/**
+ * Accessibility in the real browser (roadmap 6.1): axe with applied styles and colour contrast,
+ * touch target sizes, focus rings and outdoor mode, which jsdom cannot check. The smoke chain
+ * above already created the event with a registration, times and published results.
+ */
+test.describe('accessibility in the browser', () => {
+  test('axe finds no violations on the public pages', async ({ page }) => {
+    await page.goto('/');
+    await expectNoAxeViolations(page, 'landing page');
+    await page.goto('/login');
+    await expectNoAxeViolations(page, 'login page');
+    await page.goto(`/events/${eventId}/register`);
+    await expect(page.getByRole('heading', { name: 'Event registration' })).toBeVisible();
+    await expectNoAxeViolations(page, 'registration form');
+    await page.goto(`/events/${eventId}/results`);
+    await expect(page.getByRole('heading', { name: /Results: E2E Time Trial/ })).toBeVisible();
+    await expectNoAxeViolations(page, 'public results');
+  });
+
+  test('axe finds no violations on the signed-in pages', async ({ page }) => {
+    await login(page);
+    const pages = [
+      '/admin',
+      '/account',
+      '/admin/audit',
+      `/admin/events/${eventId}/settings`,
+      `/admin/events/${eventId}/start-list`,
+      `/admin/events/${eventId}/results`,
+    ];
+    for (const path of pages) {
+      await page.goto(path);
+      await expect(page.locator('main')).toBeVisible();
+      await expectNoAxeViolations(page, path);
+    }
+  });
+
+  test('axe finds no violations in the dark scheme', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('combobox', { name: 'Theme' }).selectOption('dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expectNoAxeViolations(page, 'landing page (dark)');
+    await login(page);
+    await page.goto(`/events/${eventId}/results`);
+    await expectNoAxeViolations(page, 'public results (dark)');
+    await openTimekeeping(page, eventId);
+    await expectNoAxeViolations(page, 'timekeeping (dark)');
+  });
+
+  test('axe finds no violations in the timekeeping view, also in outdoor mode', async ({
+    page,
+  }) => {
+    await login(page);
+    await openTimekeeping(page, eventId);
+    await expectNoAxeViolations(page, 'timekeeping');
+    const outdoor = page.getByRole('checkbox', { name: /Outdoor mode/ });
+    await outdoor.check();
+    await expect(page.locator('html')).toHaveAttribute('data-outdoor', 'true');
+    await expectNoAxeViolations(page, 'timekeeping (outdoor mode)');
+    await outdoor.uncheck();
+    await expect(page.locator('html')).not.toHaveAttribute('data-outdoor', 'true');
+  });
+
+  test('keeps touch targets at least 44 x 44 px at 360 px and 200 % text', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await login(page);
+    await openTimekeeping(page, eventId);
+    const targets = [
+      page.getByRole('button', { name: 'Record start' }),
+      page.getByRole('button', { name: 'Record finish' }),
+      page.locator('.timekeeping-type__option').first(),
+      page.locator('.timekeeping-type__option').last(),
+    ];
+    // The timekeeping view is the densest screen: clock, input, buttons and record list.
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+    for (const textSize of ['100 %', '200 %']) {
+      if (textSize === '200 %') {
+        await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      }
+      for (const target of targets) {
+        const box = await target.boundingBox();
+        expect(box, `target at ${textSize} text`).not.toBeNull();
+        expect(box?.width ?? 0, `width at ${textSize} text`).toBeGreaterThanOrEqual(44);
+        expect(box?.height ?? 0, `height at ${textSize} text`).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+
+  test('shows a visible focus ring on every keyboard stop', async ({ page }) => {
+    await login(page);
+    await openTimekeeping(page, eventId);
+    const stops: Array<{ element: string; outline: string; width: number }> = [];
+    for (let i = 0; i < 30; i += 1) {
+      await page.keyboard.press('Tab');
+      const stop = await page.evaluate(() => {
+        const active = document.activeElement;
+        if (!(active instanceof HTMLElement) || active === document.body) return null;
+        // The type switch draws the ring on the option label, not on the radio input.
+        const ring =
+          active instanceof HTMLInputElement && active.type === 'radio'
+            ? (active.closest('label') ?? active)
+            : active;
+        const style = getComputedStyle(ring);
+        return {
+          element: `${active.tagName.toLowerCase()}${active.textContent === null ? '' : ` "${active.textContent.trim().slice(0, 30)}"`}`,
+          isMain: active.tagName === 'MAIN',
+          outline: style.outlineStyle,
+          width: Number.parseFloat(style.outlineWidth),
+        };
+      });
+      if (stop === null || stop.isMain) continue;
+      stops.push(stop);
+    }
+    expect(stops.length).toBeGreaterThan(10);
+    expect(stops.filter((stop) => stop.outline === 'none' || stop.width < 2)).toEqual([]);
   });
 });
