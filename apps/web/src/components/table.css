@@ -3,7 +3,9 @@
   max-width: 100%;
   overflow-x: auto;
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-1);
 }
 
 .table {

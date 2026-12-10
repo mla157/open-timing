@@ -18,15 +18,23 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--target-size);
-  padding-inline: var(--space-1);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-pill);
   color: var(--color-text);
   font-weight: 600;
 }
 
+.admin-nav a:hover,
+.admin-tabs a:hover {
+  background: var(--color-surface);
+}
+
 .admin-nav a[aria-current='page'],
 .admin-tabs a[aria-current='page'] {
-  color: var(--color-link);
-  text-decoration-thickness: 0.2em;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .admin-crumb {
@@ -117,12 +125,49 @@
   display: inline-block;
   padding: 0 var(--space-2);
   border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   font-size: var(--font-size-small);
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* A coloured dot carries the tone, so the meaning does not rest on colour alone. */
+.admin-badge::before {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: var(--space-1);
+  border-radius: 50%;
+  background: var(--color-border-strong);
+  vertical-align: middle;
+}
+
+.admin-badge--ok::before {
+  background: var(--color-success-border);
+}
+
+.admin-badge--warning::before {
+  background: var(--color-warning-border);
+}
+
+.admin-badge--danger::before {
+  background: var(--color-danger-border);
+}
+
+/* Import: a drop target card; the file input inside stays the keyboard-accessible way. */
+.admin-import {
+  padding: var(--space-3);
+  border: var(--border-width) dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+}
+
+.admin-import--over {
+  border-color: var(--color-info-border);
+  background: var(--color-info-bg);
 }
 
 .admin-badge--ok {

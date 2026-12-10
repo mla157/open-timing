@@ -1,3 +1,39 @@
+.home-hero__intro {
+  max-width: 44rem;
+  font-size: 1.125rem;
+  color: var(--color-text-muted);
+}
+
+.home-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.home-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  /* The stack rhythm would be cancelled by `margin: 0`: keep the gap to the buttons above. */
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-facts__item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .home-events__list {
   display: grid;
   gap: var(--space-2);
@@ -9,8 +45,9 @@
 .home-events__item {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
+  box-shadow: var(--shadow-1);
 }
 
 .home-events__name {
@@ -35,4 +72,189 @@
   flex-wrap: wrap;
   align-items: center;
   min-height: var(--target-size);
+}
+
+/* --- features ------------------------------------------------------------------------------ */
+
+.home-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-feature {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-1);
+}
+
+.home-feature__icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--color-info-bg);
+  color: var(--color-primary);
+}
+
+.home-feature h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.home-feature p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* --- the flow of an event ------------------------------------------------------------------ */
+
+.home-steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.home-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-1);
+}
+
+.home-step__number {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+
+.home-step__body h3 {
+  margin: 0 0 var(--space-1);
+  font-size: 1.0625rem;
+}
+
+.home-step__body p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* --- the race-day graphic ------------------------------------------------------------------ */
+
+.infographic {
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+}
+
+.infographic__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.infographic__line {
+  stroke: var(--color-border-strong);
+  stroke-width: 2;
+}
+
+.infographic__line--dashed {
+  stroke-dasharray: 6 6;
+}
+
+.infographic__bar {
+  fill: var(--color-primary);
+}
+
+.infographic__bar--dim {
+  opacity: 0.7;
+}
+
+.infographic__bar--dimmer {
+  opacity: 0.45;
+}
+
+.infographic__tap {
+  fill: var(--color-success-border);
+}
+
+.infographic__rank circle {
+  fill: var(--color-warning-bg);
+  stroke: var(--color-warning-border);
+  stroke-width: 2;
+}
+
+.infographic__rank text {
+  fill: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+  font-family: var(--font-family-mono);
+}
+
+.infographic__caption {
+  margin-top: var(--space-3);
+}
+
+.infographic__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-small);
+}
+
+.infographic__dot {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline-end: var(--space-1);
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.infographic__dot--line {
+  border: 2px dashed var(--color-border-strong);
+}
+
+.infographic__dot--bar {
+  background: var(--color-primary);
+}
+
+.infographic__dot--rank {
+  background: var(--color-warning-bg);
+  border: 2px solid var(--color-warning-border);
+}
+
+.infographic__text {
+  margin: 0;
+  color: var(--color-text-muted);
 }

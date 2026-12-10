@@ -247,7 +247,7 @@ export default function EventSettingsPage() {
             <p>{t('admin.events.settings.anonymizeText')}</p>
             <div>
               <Button
-                variant="danger"
+                variant="danger-outline"
                 disabled={busy}
                 onClick={() => {
                   void askAnonymize();
@@ -262,7 +262,7 @@ export default function EventSettingsPage() {
           <p>{t('admin.events.settings.deleteText')}</p>
           <div>
             <Button
-              variant="danger"
+              variant="danger-outline"
               disabled={busy}
               onClick={() => {
                 void askDelete();

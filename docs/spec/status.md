@@ -7,7 +7,7 @@ coding agents should read `AGENTS.md` at the repository root.
 
 - All specification tasks (`tasks.md`, tasks 1 to 18) are implemented. From the repository root,
   `typecheck`, `lint`, `format:check`, `build`, `npm test` and `npm run test:e2e` are green: 89 test
-  files, 1393 tests pass, 114 skipped (PostgreSQL cases without `TEST_POSTGRES_URL`), and 7
+  files, 1418 tests pass, 115 skipped (PostgreSQL cases without `TEST_POSTGRES_URL`), and 7
   Playwright tests in Chromium.
 - Releases: v1.0.0, v1.0.1, v1.0.2 (2026-12-09). Multi-architecture Docker images (linux/amd64 and
   linux/arm64) are published on Docker Hub for 1.0.2 with tags `latest`, `1.0` and `1.0.2`; the
@@ -33,6 +33,17 @@ coding agents should read `AGENTS.md` at the repository root.
 - Administrators have an audit log viewer at `/admin/audit` with pagination.
 - The timekeeping view has a back link and remembers the last start/finish type; an optional
   device setting keeps the typed start number after a record.
+- Visual design pass: stopwatch logo in the header, indigo primary palette, dark scheme via
+  `prefers-color-scheme` (outdoor mode still wins), elevation tokens and card/table/dialog
+  shadows, pill tabs and status badges with dots, designed empty states, table skeletons, a
+  polished timekeeping view (sticky record buttons on phones, start/finish icons with colour
+  hints, mono clock digits, saved flash), a results page with rank chips and mono times, and an
+  event-import drop zone. The offline-ready banner is remembered per device. The page footer
+  shows the running version and, in Docker builds, a link to the exact commit, plus the GitHub
+  repository.
+- The home page is a real landing page: hero with facts, feature cards, the three steps of an
+  event, and a race-day infographic (start line, finish-time bars, rank chips) — in German and
+  English. Signed-in visitors still see their events with direct timekeeping links first.
 - Playwright browser tests (`e2e/`, `npm run test:e2e`) run in CI on Chromium: first-run setup,
   login/logout, the account page, event creation, public registration, start list, recording
   start/finish times, publishing results, the public results page and the 360 px layout.

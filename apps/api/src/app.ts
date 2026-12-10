@@ -171,6 +171,34 @@ export async function buildApp(config: AppConfig, deps: AppDeps = {}): Promise<F
 
   app.get('/api/openapi.json', { schema: { hide: true } }, () => app.swagger());
 
+  // Version and revision for the page footer (public, no secrets).
+  app.get(
+    '/api/meta',
+    {
+      schema: {
+        tags: ['meta'],
+        summary: 'Version and revision of the running instance',
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              version: { type: 'string' },
+              /** Git commit of the build; absent outside Docker builds. */
+              revision: { type: 'string', nullable: true },
+            },
+          },
+        },
+        security: [],
+      },
+    },
+    () => ({
+      version: API_VERSION,
+      ...(process.env['REVISION'] !== undefined && process.env['REVISION'] !== ''
+        ? { revision: process.env['REVISION'] }
+        : { revision: null }),
+    }),
+  );
+
   registerStatic(app, config);
   return app;
 }

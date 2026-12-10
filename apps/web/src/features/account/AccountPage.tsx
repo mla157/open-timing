@@ -302,7 +302,7 @@ export default function AccountPage() {
             {t('account.sessions.logoutOthers')}
           </Button>
           <Button
-            variant="danger"
+            variant="danger-outline"
             onClick={() => {
               setConfirmLogout(true);
             }}

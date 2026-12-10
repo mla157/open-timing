@@ -6,6 +6,8 @@ import {
   type RegistrationView,
 } from '../../../api';
 import { Button, LinkButton } from '../../../components/Button';
+import { EmptyState } from '../../../components/EmptyState';
+import { SkeletonRows } from '../../../components/Skeleton';
 import { ErrorSummary } from '../../../components/ErrorSummary';
 import { Select } from '../../../components/Select';
 import { TextField } from '../../../components/TextField';
@@ -138,7 +140,11 @@ export default function StartListPage() {
     <div className="stack">
       <h1>{t('admin.startList.title')}</h1>
       {notice}
-      <LoadBoundary state={state} onRetry={() => void reload()}>
+      <LoadBoundary
+        state={state}
+        onRetry={() => void reload()}
+        skeleton={<SkeletonRows rows={3} />}
+      >
         {({ registrations, groups }) => {
           const pending = registrations.filter(isPending);
           const assigned = registrations.length - pending.length;
@@ -161,13 +167,11 @@ export default function StartListPage() {
                 </h2>
                 <p>{t('admin.startList.generateText')}</p>
                 {pending.length === 0 ? (
-                  <p>
-                    {t(
-                      registrations.length === 0
-                        ? 'admin.startList.noRegistrations'
-                        : 'admin.startList.nothingPending',
-                    )}
-                  </p>
+                  registrations.length === 0 ? (
+                    <EmptyState title={t('admin.startList.noRegistrations')} />
+                  ) : (
+                    <p>{t('admin.startList.nothingPending')}</p>
+                  )
                 ) : (
                   <form
                     className="admin-form stack"

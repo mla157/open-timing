@@ -64,6 +64,19 @@ function suite(kind: DbKind, skip: boolean): void {
         );
       });
 
+      it('reports version and revision for the page footer', async () => {
+        const { app } = await create();
+        const res = await app.inject({ method: 'GET', url: '/api/meta' });
+        expect(res.statusCode).toBe(200);
+        const body = res.json<{ version: string; revision: string | null }>();
+        const { version } = JSON.parse(
+          fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'),
+        ) as { version: string };
+        expect(body.version).toBe(version);
+        // The test environment is not a Docker build, so there is no revision.
+        expect(body.revision).toBeNull();
+      });
+
       it('rejects invalid input with a list of invalid fields (Req 1.3, 12.2)', async () => {
         const { app } = await create();
         const res = await app.inject({

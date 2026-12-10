@@ -88,7 +88,40 @@
 
 /* A time is never broken across lines: "12:34,567" must stay readable. */
 .results-time {
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Rank 1-3 get a quiet medal chip; colour never carries the rank alone (the number is there). */
+.results-rank {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-pill);
+  text-align: center;
+  font-weight: 700;
+}
+
+.results-rank--1 {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+}
+
+.results-rank--2 {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+}
+
+.results-rank--3 {
+  border-color: var(--color-info-border);
+  background: var(--color-info-bg);
+}
+
+/* The per-row certificate action is a quiet secondary control. */
+.results-cert {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-small);
 }
 
 /* The status of a row without a time (DNS, DNF, DSQ, incomplete). Words, not only colour. */

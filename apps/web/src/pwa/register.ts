@@ -11,6 +11,28 @@ let state: PwaState = { updateReady: false, offlineReady: false };
 let applyUpdate: (() => void) | undefined;
 const listeners = new Set<() => void>();
 
+/**
+ * "Offline ready" is remembered per device, so the banner shows once and not on every visit.
+ * Storage can be unavailable (private mode): then the banner shows again, which is fine.
+ */
+const OFFLINE_SEEN_KEY = 'open-timing.offlineReadySeen';
+
+function offlineReadySeen(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(OFFLINE_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markOfflineReadySeen(): void {
+  try {
+    globalThis.localStorage?.setItem(OFFLINE_SEEN_KEY, '1');
+  } catch {
+    // Without storage the banner simply shows again next time.
+  }
+}
+
 function setState(next: Partial<PwaState>): void {
   state = { ...state, ...next };
   for (const listener of listeners) listener();
@@ -34,6 +56,7 @@ export function updateApp(): void {
 }
 
 export function dismissOfflineReady(): void {
+  markOfflineReadySeen();
   setState({ offlineReady: false });
 }
 
@@ -44,7 +67,7 @@ export function notifyUpdateReady(apply: () => void): void {
 }
 
 export function notifyOfflineReady(): void {
-  setState({ offlineReady: true });
+  if (!offlineReadySeen()) setState({ offlineReady: true });
 }
 
 /** Forgets any pending notice. For tests, which share the module state. */

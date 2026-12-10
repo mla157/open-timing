@@ -35,6 +35,15 @@ export type {
   TimeResolution,
 };
 
+// --- instance metadata --------------------------------------------------------------------
+
+/** Version and revision of the running instance (`GET /api/meta`, for the page footer). */
+export interface AppMeta {
+  version: string;
+  /** Git commit of the build; null outside a Docker build. */
+  revision: string | null;
+}
+
 // --- users and sessions ------------------------------------------------------------------
 
 export interface PublicUser {

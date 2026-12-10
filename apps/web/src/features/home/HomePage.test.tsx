@@ -53,6 +53,32 @@ function renderHome(roles: string[]) {
 }
 
 describe('HomePage events (timekeeping entry point)', () => {
+  it('shows the landing page to an anonymous visitor: features, flow and the race graphic', async () => {
+    const fake = createFakeApi({
+      'GET /api/setup/status': { body: { setupRequired: false } },
+      'GET /api/auth/me': { status: 401, body: { error: 'unauthorized', message: 'no session' } },
+    });
+    render(
+      <I18nProvider initialLocale="en">
+        <ApiProvider api={fake.api}>
+          <MemoryRouter initialEntries={['/']}>
+            <AuthProvider>
+              <HomePage />
+            </AuthProvider>
+          </MemoryRouter>
+        </ApiProvider>
+      </I18nProvider>,
+    );
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Welcome to open-timing' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'What open-timing does' })).toBeTruthy();
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(9);
+    expect(document.querySelector('.infographic__svg')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to login' })).toBeTruthy();
+    expect(fake.calls.some((call) => call.path === '/api/events')).toBe(false);
+  });
+
   it('lists an organizer’s event with timekeeping, results and management links', async () => {
     renderHome(['organizer']);
     expect(await screen.findByText('City Time Trial')).toBeTruthy();

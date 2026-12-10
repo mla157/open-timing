@@ -51,11 +51,13 @@ LABEL org.opencontainers.image.title="open-timing" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 
+# The git revision of the build, shown in the page footer (/api/meta).
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
     DATA_DIR=/data \
-    WEB_DIST_DIR=/app/apps/web/dist
+    WEB_DIST_DIR=/app/apps/web/dist \
+    REVISION=${REVISION}
 
 WORKDIR /app
 

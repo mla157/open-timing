@@ -2,6 +2,8 @@ import { useId, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { isApiError, useApi, type EventView } from '../../../api';
 import { Alert } from '../../../components/Alert';
+import { EmptyState } from '../../../components/EmptyState';
+import { SkeletonRows } from '../../../components/Skeleton';
 import { Button, LinkButton } from '../../../components/Button';
 import { Table, type TableColumn } from '../../../components/Table';
 import { TextField } from '../../../components/TextField';
@@ -100,7 +102,11 @@ export default function EventsPage() {
           <h2 id={headingId}>{t('admin.events.list.heading')}</h2>
           <LinkButton to="/admin/events/new">{t('admin.events.list.create')}</LinkButton>
         </div>
-        <LoadBoundary state={state} onRetry={() => void reload()}>
+        <LoadBoundary
+          state={state}
+          onRetry={() => void reload()}
+          skeleton={<SkeletonRows rows={4} />}
+        >
           {(events) => (
             <Table
               caption={t('admin.events.list.caption')}
@@ -109,7 +115,12 @@ export default function EventsPage() {
               rows={events}
               getRowKey={(event) => event.id}
               defaultSort={{ key: 'date', direction: 'descending' }}
-              emptyMessage={t('admin.events.list.empty')}
+              emptyMessage={
+                <EmptyState
+                  title={t('admin.events.list.empty')}
+                  action={{ to: '/admin/events/new', label: t('admin.events.list.create') }}
+                />
+              }
             />
           )}
         </LoadBoundary>
@@ -127,6 +138,7 @@ function ImportEvent() {
   const navigate = useNavigate();
   const fileId = useId();
   const [file, setFile] = useState<File | null>(null);
+  const [dragOver, setDragOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ message: string; details: string[] }>();
 
@@ -170,10 +182,26 @@ function ImportEvent() {
     <section className="stack" aria-labelledby={`${fileId}-heading`}>
       <h2 id={`${fileId}-heading`}>{t('admin.events.import.heading')}</h2>
       <form
-        className="admin-form stack"
+        className={`admin-import stack${dragOver ? ' admin-import--over' : ''}`}
         noValidate
         onSubmit={(submitted) => {
           void submit(submitted);
+        }}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => {
+          setDragOver(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragOver(false);
+          const dropped = event.dataTransfer.files?.[0];
+          if (dropped !== undefined) {
+            setFile(dropped);
+            setProblem(undefined);
+          }
         }}
       >
         <TextField

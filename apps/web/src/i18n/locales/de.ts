@@ -48,6 +48,8 @@ export const messages = {
     signedInAs: 'Angemeldet als {name}',
     offline: 'Keine Verbindung zum Server. Die zuletzt geladene Version wird verwendet.',
     footer: 'open-timing ist freie Software.',
+    version: 'Version {version}',
+    sourceCode: 'Quellcode auf GitHub',
     navigated: 'Seite geöffnet: {title}',
   },
   pwa: {

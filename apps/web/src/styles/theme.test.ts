@@ -14,6 +14,7 @@ function tokens(selector: string): Record<string, string> {
 }
 
 const light = tokens(':root {');
+const dark = { ...light, ...tokens('prefers-color-scheme: dark') };
 const outdoor = { ...light, ...tokens("html[data-outdoor='true']") };
 
 function channel(value: number): number {
@@ -78,6 +79,16 @@ describe('theme colours (WCAG 2.1 AA, Req 13.4)', () => {
 
   it.each(COMPONENT_PAIRS)('%s on %s has at least 3:1', (fg, bg) => {
     expect(contrast(colour(light, fg), colour(light, bg))).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('dark scheme colours (prefers-color-scheme: dark)', () => {
+  it.each(TEXT_PAIRS)('%s on %s has at least 4.5:1', (fg, bg) => {
+    expect(contrast(colour(dark, fg), colour(dark, bg))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(COMPONENT_PAIRS)('%s on %s has at least 3:1', (fg, bg) => {
+    expect(contrast(colour(dark, fg), colour(dark, bg))).toBeGreaterThanOrEqual(3);
   });
 });
 

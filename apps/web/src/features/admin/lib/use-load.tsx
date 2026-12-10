@@ -52,13 +52,23 @@ export interface LoadBoundaryProps<T> {
   state: LoadState<T>;
   /** Called by the retry button of the error message. */
   onRetry: () => void;
+  /** Shown while loading instead of the spinner, for example table skeletons. */
+  skeleton?: ReactNode;
   children: (data: T) => ReactNode;
 }
 
-/** Shows the loading indicator, an error with a retry button, or the loaded content. */
-export function LoadBoundary<T>({ state, onRetry, children }: LoadBoundaryProps<T>) {
+/** Shows the loading indicator (or skeletons), an error with a retry button, or the content. */
+export function LoadBoundary<T>({ state, onRetry, skeleton, children }: LoadBoundaryProps<T>) {
   const t = useT();
-  if (state.status === 'loading') return <Loading />;
+  if (state.status === 'loading') {
+    return skeleton === undefined ? (
+      <Loading />
+    ) : (
+      <div role="status" aria-label={t('common.loading')}>
+        {skeleton}
+      </div>
+    );
+  }
   if (state.status === 'error') {
     return (
       <div className="stack">

@@ -1,6 +1,7 @@
 import { useId, useRef, type PointerEvent, type Ref } from 'react';
 import type { RecordType } from '../../api';
 import { Button } from '../../components/Button';
+import { PlayIcon, FlagIcon } from '../../components/icons';
 import { TextField } from '../../components/TextField';
 import { useI18n } from '../../i18n';
 import { participantName, type Participant } from './display-records';
@@ -131,7 +132,7 @@ export function RecordControls({
         <legend>{t('timekeeping.record.typeLegend', { key: recordingKey })}</legend>
         <div className="timekeeping-type__options">
           {(['start', 'finish'] as const).map((type) => (
-            <label key={type} className="timekeeping-type__option">
+            <label key={type} className="timekeeping-type__option" data-type={type}>
               <input
                 type="radio"
                 name={groupName}
@@ -142,6 +143,9 @@ export function RecordControls({
                 }}
               />
               <span>
+                <span className="timekeeping-type__icon" aria-hidden="true">
+                  {type === 'start' ? <PlayIcon /> : <FlagIcon />}
+                </span>
                 {type === 'start'
                   ? t('timekeeping.record.typeStart')
                   : t('timekeeping.record.typeFinish')}

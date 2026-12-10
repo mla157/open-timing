@@ -72,7 +72,13 @@ export function ResultsTable({
   const showCertificates = certificates && lines.some((line) => offersCertificate(line, true));
 
   const rank = (value: number | undefined) =>
-    value === undefined ? <Missing reason={t('results.missing.rank')} /> : value;
+    value === undefined ? (
+      <Missing reason={t('results.missing.rank')} />
+    ) : value <= 3 ? (
+      <span className={`results-rank results-rank--${value}`}>{value}</span>
+    ) : (
+      value
+    );
 
   const columns: Column[] = [
     inAgeGroup
@@ -159,6 +165,7 @@ export function ResultsTable({
               return (
                 <Button
                   variant="secondary"
+                  className="results-cert"
                   // Not `disabled`: a disabled button drops the keyboard focus.
                   aria-disabled={busy || undefined}
                   onClick={() => {

@@ -44,7 +44,7 @@ export function LastRecorded({ last }: { last: LastRecord | undefined }) {
           <p className="timekeeping-muted">{t('timekeeping.last.none')}</p>
         ) : last.status === 'saved' ? (
           <>
-            <p className="timekeeping-last__time">
+            <p className="timekeeping-last__time" key={last.record.recordIdentifier}>
               {typeLabel(t, last.record.type)}{' '}
               <span className="timekeeping-last__value">
                 {formatTimeOfDay(format, last.record.effectiveTimeMs, 3)}

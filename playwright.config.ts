@@ -35,6 +35,8 @@ export default defineConfig({
       DATA_DIR: dataDir,
       PUBLIC_URL: baseURL,
       LOG_LEVEL: 'warn',
+      // A fake commit for the footer, so the E2E tests can assert the commit link.
+      REVISION: 'e2e0123456789abcdef0123456789abcdef0123',
     },
   },
 });

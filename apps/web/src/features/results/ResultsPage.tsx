@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { isApiError, useApi, type PublicResultLine } from '../../api';
-import { Alert, Button, Loading, Select } from '../../components';
+import { Alert, Button, EmptyState, Loading, Select } from '../../components';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import { describeError, useI18n } from '../../i18n';
 import { AccessPasswordForm } from './AccessPasswordForm';
@@ -219,9 +219,10 @@ function PublishedResults({
       </p>
 
       {results.length === 0 ? (
-        <p className="results__empty">
-          {shownGroup ? t('results.emptyInGroup') : t('results.empty')}
-        </p>
+        <EmptyState
+          title={shownGroup ? t('results.emptyInGroup') : t('results.empty')}
+          hint={t('results.emptyHint')}
+        />
       ) : (
         <ResultsTable
           caption={caption}

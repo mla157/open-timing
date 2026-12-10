@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, Ref } from 'react';
 import { Link, type LinkProps } from 'react-router';
 import './button.css';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'danger-outline';
 
 const classes = (variant: ButtonVariant, extra?: string): string =>
   ['button', `button--${variant}`, extra].filter(Boolean).join(' ');

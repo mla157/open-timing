@@ -95,8 +95,22 @@ html[data-outdoor='true'] .timekeeping-clock__value {
 .timekeeping-chip {
   padding: var(--space-1) var(--space-3);
   border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
   background: var(--color-bg);
+}
+/* A dot carries the state, so meaning does not rest on colour alone. */
+.timekeeping-chip::before {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: var(--space-1);
+  border-radius: 50%;
+  background: var(--color-success-border);
+  vertical-align: middle;
+}
+.timekeeping-chip--alert::before {
+  background: var(--color-warning-border);
 }
 .timekeeping-chip--alert {
   border-color: var(--color-warning-border);
@@ -135,6 +149,7 @@ html[data-outdoor='true'] .timekeeping-clock__value {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-1);
   min-height: var(--target-size);
   padding: var(--space-2) var(--space-3);
   border: var(--border-width) solid var(--color-border-strong);
@@ -142,6 +157,15 @@ html[data-outdoor='true'] .timekeeping-clock__value {
   background: var(--color-bg);
   font-weight: 600;
   cursor: pointer;
+}
+.timekeeping-type__icon {
+  display: inline-block;
+  vertical-align: middle;
+}
+.timekeeping-type__option:has(input:checked)[data-type='start'] {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+  color: var(--color-text);
 }
 /* The radio button covers the whole option: it is the touch target and keeps its semantics. */
 .timekeeping-type__option input {
@@ -288,4 +312,49 @@ html[data-outdoor='true'] .timekeeping-action {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* Mono digits: times are the core content and read like an instrument display. */
+.timekeeping-clock__value,
+.timekeeping-last__value {
+  font-family: var(--font-family-mono);
+}
+
+/* The last record flashes once when a new time arrives. */
+@keyframes timekeeping-last-flash {
+  from {
+    background-color: var(--color-info-bg);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.timekeeping-last__time {
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-2);
+  margin-inline: calc(var(--space-2) * -1);
+  animation: timekeeping-last-flash 700ms ease-out;
+}
+
+/*
+ * Phones: the start and finish buttons are pinned to the bottom edge of the screen. `fixed`,
+ * not `sticky`: a sticky bar may not leave its section, which starts below the clock here.
+ * The page gets a bottom padding so the bar never covers the last control.
+ */
+@media (max-width: 45rem) {
+  .timekeeping {
+    padding-bottom: calc(var(--target-size) + var(--space-5) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .timekeeping-actions {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    border-top: var(--border-width) solid var(--color-border);
+    background: var(--color-bg);
+    box-shadow: var(--shadow-up);
+  }
 }

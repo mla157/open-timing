@@ -7,7 +7,7 @@
  * component follows without its own rules. Colour pairs are checked in theme.test.ts.
  */
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
 
   --color-bg: #ffffff;
   --color-surface: #f3f5f8;
@@ -17,18 +17,18 @@
   --color-border: #d0d5dd;
   /* Outlines of controls: at least 3:1 against the background (WCAG 1.4.11). */
   --color-border-strong: #6b7280;
-  --color-focus: #0b57d0;
+  --color-focus: #4338ca;
 
-  --color-primary: #0b57d0;
-  --color-primary-hover: #0842a0;
+  --color-primary: #4338ca;
+  --color-primary-hover: #312e9e;
   --color-on-primary: #ffffff;
   --color-danger: #b3261e;
   --color-danger-hover: #8c1d18;
   --color-on-danger: #ffffff;
-  --color-link: #0b57d0;
+  --color-link: #4338ca;
 
   --color-info-bg: #e8f0fe;
-  --color-info-border: #0b57d0;
+  --color-info-border: #4338ca;
   --color-success-bg: #e6f4ea;
   --color-success-border: #146c2e;
   --color-warning-bg: #fff4d6;
@@ -42,9 +42,10 @@
   --font-family-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
   --font-size-base: 1rem;
   --font-size-small: 0.875rem;
-  --font-size-h1: 1.75rem;
-  --font-size-h2: 1.375rem;
+  --font-size-h1: 2rem;
+  --font-size-h2: 1.5rem;
   --line-height: 1.5;
+  --letter-spacing-heading: -0.01em;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -52,14 +53,55 @@
   --space-4: 1.5rem;
   --space-5: 2.5rem;
   --radius: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-pill: 999px;
   --border-width: 1px;
+  /* Elevation: cards and controls, dialogs and overlays. */
+  --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.1);
+  --shadow-2: 0 4px 12px rgb(16 24 40 / 0.14);
+  /* A bar pinned to the bottom edge of the screen. */
+  --shadow-up: 0 -2px 12px rgb(16 24 40 / 0.12);
   --focus-width: 3px;
   /* Minimum size of touch targets: 44 CSS pixels at the default font size (Req 6.2). */
   --target-size: 2.75rem;
   --content-width: 70rem;
 }
 
+/* Dark scheme: the tokens only; components follow. Outdoor mode (below) always wins. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #111418;
+    --color-surface: #1a1f26;
+    --color-text: #e8eaf0;
+    --color-text-muted: #a5adba;
+    --color-border: #343a43;
+    --color-border-strong: #8b93a1;
+    --color-focus: #8ab4f8;
+
+    --color-primary: #a8c7fa;
+    --color-primary-hover: #c2d9fc;
+    --color-on-primary: #0b2a5b;
+    --color-danger: #f28b82;
+    --color-danger-hover: #f6b1aa;
+    --color-on-danger: #2b0703;
+    --color-link: #9ec2ff;
+
+    --color-info-bg: #1c2740;
+    --color-info-border: #8ab4f8;
+    --color-success-bg: #16281d;
+    --color-success-border: #6dd58c;
+    --color-warning-bg: #2d2312;
+    --color-warning-border: #fdd663;
+    --color-danger-bg: #381410;
+    --color-danger-border: #f28b82;
+    --color-overlay: rgb(0 0 0 / 65%);
+  }
+}
+
 html[data-outdoor='true'] {
+  /* Always black on white, also when the operating system prefers a dark scheme. */
+  color-scheme: light;
+
   --color-bg: #ffffff;
   --color-surface: #ffffff;
   --color-text: #000000;

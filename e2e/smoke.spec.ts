@@ -31,6 +31,18 @@ test.describe.serial('browser smoke', () => {
     await page.getByLabel(/^Repeat the password/).fill(ADMIN.password);
     await page.getByRole('button', { name: 'Create administrator' }).click();
     await expect(page).toHaveURL(/\/admin$/);
+
+    // The footer names the version, links the commit and the repository.
+    const footer = page.getByRole('contentinfo');
+    await expect(footer.getByText(/^Version \d+\.\d+/)).toBeVisible();
+    await expect(footer.getByRole('link', { name: 'e2e0123' })).toHaveAttribute(
+      'href',
+      /github\.com\/mla157\/open-timing\/commit\//,
+    );
+    await expect(footer.getByRole('link', { name: 'Source code on GitHub' })).toHaveAttribute(
+      'href',
+      'https://github.com/mla157/open-timing',
+    );
   });
 
   test('signs in, updates the account name and signs in again', async ({ page }) => {

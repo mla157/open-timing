@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useApi, type AuditLogEntry } from '../../../api';
 import { Alert } from '../../../components/Alert';
 import { Button } from '../../../components/Button';
+import { EmptyState } from '../../../components/EmptyState';
+import { SkeletonRows } from '../../../components/Skeleton';
 import { Table, type TableColumn } from '../../../components/Table';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { describeError, useI18n } from '../../../i18n';
@@ -123,7 +125,7 @@ export default function AuditLogPage() {
           {t('admin.audit.title')}
         </h2>
         {entries === null && error === undefined ? (
-          <p>{t('admin.audit.loading')}</p>
+          <SkeletonRows rows={5} />
         ) : (
           <Table
             caption={t('admin.audit.title')}
@@ -132,7 +134,7 @@ export default function AuditLogPage() {
             rows={entries ?? []}
             getRowKey={(entry) => entry.id}
             defaultSort={{ key: 'changedAt', direction: 'descending' }}
-            emptyMessage={t('admin.audit.empty')}
+            emptyMessage={<EmptyState title={t('admin.audit.empty')} />}
           />
         )}
         {hasMore ? (

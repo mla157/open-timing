@@ -551,7 +551,8 @@ describe('errors of the server', () => {
       return list(...args);
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Startliste' })).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toContain('Wird geladen');
+    expect(screen.getByRole('status').getAttribute('aria-label')).toContain('Wird geladen');
+    expect(screen.getByRole('status').querySelectorAll('.skeleton').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Startliste erzeugen' })).toBeNull();
     release();
     expect(await form()).toBeTruthy();

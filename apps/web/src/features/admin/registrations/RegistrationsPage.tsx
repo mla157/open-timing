@@ -3,7 +3,9 @@ import { useSearchParams } from 'react-router';
 import { isApiError, useApi, type RegistrationView } from '../../../api';
 import { Button, LinkButton } from '../../../components/Button';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { EmptyState } from '../../../components/EmptyState';
 import { Select } from '../../../components/Select';
+import { SkeletonRows } from '../../../components/Skeleton';
 import { Table, type SortState, type TableColumn } from '../../../components/Table';
 import { TextField } from '../../../components/TextField';
 import { usePageTitle } from '../../../hooks/usePageTitle';
@@ -257,7 +259,11 @@ export default function RegistrationsPage() {
 
       {notice}
 
-      <LoadBoundary state={state} onRetry={() => void reload()}>
+      <LoadBoundary
+        state={state}
+        onRetry={() => void reload()}
+        skeleton={<SkeletonRows rows={4} />}
+      >
         {({ registrations: all }) => (
           <>
             <div className="admin-filter">
@@ -303,7 +309,11 @@ export default function RegistrationsPage() {
                 setPage(0);
               }}
               emptyMessage={
-                all.length === 0 ? t('admin.registrations.empty') : t('admin.registrations.noMatch')
+                all.length === 0 ? (
+                  <EmptyState title={t('admin.registrations.empty')} />
+                ) : (
+                  t('admin.registrations.noMatch')
+                )
               }
             />
             {pageCount > 1 ? (

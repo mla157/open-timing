@@ -3,14 +3,80 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react
 import { useAuth } from '../auth/AuthProvider';
 import { LanguageSwitcher, useI18n } from '../i18n';
 import { UpdatePrompt } from '../pwa/UpdatePrompt';
+import { useApi } from '../api';
+import type { AppMeta } from '../api/types';
 import { Alert } from './Alert';
 import { Button } from './Button';
 import { Loading } from './Loading';
+import { Logo } from './Logo';
 import { SkipLink } from './SkipLink';
 import { VisuallyHidden } from './VisuallyHidden';
 import './app-layout.css';
 
 const MAIN_ID = 'main-content';
+
+const REPO_URL = 'https://github.com/mla157/open-timing';
+const SHA_PATTERN = /^[0-9a-f]{7,40}$/;
+
+/** The instance metadata for the footer is the same on every page: fetch it once per session. */
+let metaCache: AppMeta | undefined;
+let metaRequest: Promise<AppMeta | undefined> | undefined;
+
+function loadMeta(api: ReturnType<typeof useApi>): Promise<AppMeta | undefined> {
+  metaRequest ??= api
+    .meta()
+    .then((meta) => {
+      metaCache = meta;
+      return meta;
+    })
+    .catch(() => {
+      // Without the answer (offline, old server) the footer simply shows no version line.
+      metaCache = undefined;
+      return undefined;
+    });
+  return metaRequest;
+}
+
+function FooterMeta() {
+  const { t } = useI18n();
+  const api = useApi();
+  const [meta, setMeta] = useState<AppMeta | undefined>(metaCache);
+
+  useEffect(() => {
+    if (metaCache !== undefined) {
+      setMeta(metaCache);
+      return undefined;
+    }
+    let active = true;
+    void loadMeta(api).then((loaded) => {
+      if (active && loaded !== undefined) setMeta(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [api]);
+
+  if (meta === undefined) return null;
+  const sha =
+    meta.revision !== null && SHA_PATTERN.test(meta.revision) ? meta.revision.slice(0, 7) : null;
+  return (
+    <p className="app-footer__meta">
+      {t('layout.version', { version: meta.version })}
+      {sha === null ? null : (
+        <>
+          {' · '}
+          <a href={`${REPO_URL}/commit/${meta.revision}`} target="_blank" rel="noreferrer">
+            {sha}
+          </a>
+        </>
+      )}
+      {' · '}
+      <a href={REPO_URL} target="_blank" rel="noreferrer">
+        {t('layout.sourceCode')}
+      </a>
+    </p>
+  );
+}
 
 /**
  * The frame of every page: skip link, header with navigation, language switcher and login state,
@@ -62,6 +128,7 @@ export function AppLayout() {
       <header className="app-header">
         <div className="app-header__inner container">
           <Link to="/" className="app-header__brand">
+            <Logo />
             {t('app.name')}
           </Link>
           <nav className="app-header__nav" aria-label={t('layout.mainNavigation')}>
@@ -69,6 +136,11 @@ export function AppLayout() {
               {t('layout.home')}
             </NavLink>
             {canManage ? <NavLink to="/admin">{t('layout.admin')}</NavLink> : null}
+            {auth.user === null ? null : (
+              <NavLink to="/account" className="app-header__account-link">
+                {t('layout.account')}
+              </NavLink>
+            )}
             {auth.user === null && !auth.setupRequired ? (
               <NavLink to="/login">{t('layout.login')}</NavLink>
             ) : null}
@@ -103,7 +175,10 @@ export function AppLayout() {
         {auth.status === 'loading' ? <Loading /> : <Outlet />}
       </main>
       <footer className="app-footer">
-        <div className="container">{t('layout.footer')}</div>
+        <div className="container">
+          {t('layout.footer')}
+          <FooterMeta />
+        </div>
       </footer>
       <VisuallyHidden role="status">{announcement}</VisuallyHidden>
     </div>

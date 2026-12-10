@@ -14,17 +14,23 @@
   text-align: center;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    box-shadow 150ms ease-out;
 }
 
 .button--primary {
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: var(--color-on-primary);
+  box-shadow: var(--shadow-1);
 }
 
 .button--primary:hover:not(:disabled) {
   background: var(--color-primary-hover);
   border-color: var(--color-primary-hover);
+  box-shadow: var(--shadow-2);
 }
 
 .button--secondary {
@@ -41,16 +47,30 @@
   background: var(--color-danger);
   border-color: var(--color-danger);
   color: var(--color-on-danger);
+  box-shadow: var(--shadow-1);
 }
 
 .button--danger:hover:not(:disabled) {
   background: var(--color-danger-hover);
   border-color: var(--color-danger-hover);
+  box-shadow: var(--shadow-2);
+}
+
+/* A destructive action that opens a confirmation first: calmer than a filled red button. */
+.button--danger-outline {
+  background: var(--color-bg);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.button--danger-outline:hover:not(:disabled) {
+  background: var(--color-danger-bg);
 }
 
 .button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
+  box-shadow: none;
 }
 
 @media (forced-colors: active) {

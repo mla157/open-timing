@@ -38,6 +38,7 @@ export const de = {
   caption: 'Ergebnisliste {name}',
   captionInGroup: 'Ergebnisliste {name}, Altersklasse {ageGroup}',
   empty: 'Es liegen noch keine Ergebnisse vor.',
+  emptyHint: 'Erfassen Sie Start- und Zielzeiten und veröffentlichen Sie die Ergebnisse.',
   emptyInGroup: 'In dieser Altersklasse liegen noch keine Ergebnisse vor.',
 
   columns: {
@@ -96,6 +97,7 @@ export const en: Translation<typeof de> = {
   caption: 'Results of {name}',
   captionInGroup: 'Results of {name}, age group {ageGroup}',
   empty: 'There are no results yet.',
+  emptyHint: 'Record start and finish times, then publish the results.',
   emptyInGroup: 'There are no results in this age group yet.',
 
   columns: {
