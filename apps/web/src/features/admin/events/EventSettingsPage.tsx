@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { isApiError, useApi } from '../../../api';
 import { useAuth } from '../../../auth/AuthProvider';
 import { Alert } from '../../../components/Alert';
+import { CopyButton } from '../../../components/CopyButton';
 import { Button } from '../../../components/Button';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { usePageTitle } from '../../../hooks/usePageTitle';
@@ -43,6 +44,8 @@ export default function EventSettingsPage() {
 
   const passed = readEventPageState(location.state);
   const registrationUrl = `${window.location.origin}/events/${encodeURIComponent(event.id)}/register`;
+  const resultsPath = `/events/${encodeURIComponent(event.id)}/results`;
+  const resultsUrl = `${window.location.origin}${resultsPath}`;
   const deadlinePassed = Date.now() > event.registrationDeadline;
   const limitReached =
     event.participantLimit !== undefined && event.registrationCount >= event.participantLimit;
@@ -198,10 +201,20 @@ export default function EventSettingsPage() {
             )}
           </Button>
         </div>
-        <p>
-          {t('admin.events.settings.formAddress')}{' '}
-          <Link to={`/events/${encodeURIComponent(event.id)}/register`}>{registrationUrl}</Link>
-        </p>
+        <div className="admin-toolbar admin-toolbar--wrap">
+          <p>
+            {t('admin.events.settings.formAddress')}{' '}
+            <Link to={`/events/${encodeURIComponent(event.id)}/register`}>{registrationUrl}</Link>
+          </p>
+          <CopyButton value={registrationUrl} />
+        </div>
+        <div className="admin-toolbar admin-toolbar--wrap">
+          <p>
+            {t('admin.events.settings.resultsAddress')} <Link to={resultsPath}>{resultsUrl}</Link>
+          </p>
+          <CopyButton value={resultsUrl} />
+        </div>
+        {event.resultsPublished ? null : <p>{t('admin.events.settings.resultsNotPublished')}</p>}
       </section>
 
       <section className="stack" aria-labelledby={`${headings}-form`}>

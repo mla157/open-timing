@@ -1,0 +1,5 @@
+.admin-audit__details {
+  display: inline-block;
+  max-width: 32rem;
+  overflow-wrap: anywhere;
+}

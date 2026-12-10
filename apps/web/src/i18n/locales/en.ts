@@ -164,5 +164,10 @@ export const messages: Translation<typeof de> = {
     dialog: {
       close: 'Close dialog',
     },
+    copy: {
+      label: 'Copy link',
+      copied: 'Copied',
+      failed: 'The link could not be copied.',
+    },
   },
 };

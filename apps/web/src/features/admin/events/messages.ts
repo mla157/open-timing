@@ -5,6 +5,7 @@ export const de = {
   layout: {
     title: 'Veranstaltung',
     navLabel: 'Bereiche der Veranstaltung',
+    timekeeping: 'Zeitnahme öffnen',
     unassigned_one: '{count} Anmeldung hat keine passende Altersklasse.',
     unassigned_other: '{count} Anmeldungen haben keine passende Altersklasse.',
     showUnassigned: 'Diese Anmeldungen anzeigen',
@@ -107,6 +108,9 @@ export const de = {
     registrationOpened: 'Die Anmeldung ist jetzt geöffnet.',
     registrationClosed: 'Die Anmeldung ist jetzt geschlossen.',
     formAddress: 'Adresse des Anmeldeformulars:',
+    resultsAddress: 'Adresse der Ergebnisseite:',
+    resultsNotPublished:
+      'Die Ergebnisse sind noch nicht veröffentlicht. Die Adresse zeigt bis dahin „noch nicht veröffentlicht“.',
     formHeading: 'Angaben zur Veranstaltung',
     exportHeading: 'Export',
     exportText:
@@ -143,6 +147,7 @@ export const en: Translation<typeof de> = {
   layout: {
     title: 'Event',
     navLabel: 'Sections of the event',
+    timekeeping: 'Open timekeeping',
     unassigned_one: '{count} registration has no matching age group.',
     unassigned_other: '{count} registrations have no matching age group.',
     showUnassigned: 'Show these registrations',
@@ -244,6 +249,9 @@ export const en: Translation<typeof de> = {
     registrationOpened: 'Registration is now open.',
     registrationClosed: 'Registration is now closed.',
     formAddress: 'Address of the registration form:',
+    resultsAddress: 'Address of the results page:',
+    resultsNotPublished:
+      'The results are not published yet. Until then the address says "not yet published".',
     formHeading: 'Event details',
     exportHeading: 'Export',
     exportText:

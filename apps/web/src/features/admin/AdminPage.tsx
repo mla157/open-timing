@@ -4,6 +4,7 @@ import { RequireRole } from '../../auth/RequireRole';
 import { useT } from '../../i18n';
 import NotFoundPage from '../not-found';
 import './admin.css';
+import AuditLogPage from './audit/AuditLogPage';
 import EventCreatePage from './events/EventCreatePage';
 import EventLayout from './events/EventLayout';
 import EventsPage from './events/EventsPage';
@@ -21,6 +22,9 @@ function AdminShell() {
         </NavLink>
         {auth.hasRole('administrator') ? (
           <NavLink to="/admin/users">{t('admin.nav.users')}</NavLink>
+        ) : null}
+        {auth.hasRole('administrator') ? (
+          <NavLink to="/admin/audit">{t('admin.nav.audit')}</NavLink>
         ) : null}
       </nav>
       <Outlet />
@@ -56,6 +60,14 @@ export default function AdminPage() {
           element={
             <RequireRole roles={['administrator']}>
               <UsersPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="audit"
+          element={
+            <RequireRole roles={['administrator']}>
+              <AuditLogPage />
             </RequireRole>
           }
         />

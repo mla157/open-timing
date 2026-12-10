@@ -2,6 +2,7 @@ import type { Translation } from '../../i18n/types';
 
 export const de = {
   title: 'Zeitnahme',
+  backHome: 'Zurück zur Startseite',
   loading: 'Zeitnahme wird geladen …',
   loadFailed: 'Die Zeitnahme konnte nicht geladen werden.',
   forbidden: {
@@ -147,6 +148,9 @@ export const de = {
     beep: 'Signalton bei jeder erfassten Zeit',
     warningSound: 'Warnton bei unbekannter Startnummer',
     countdown: 'Countdown bis zum nächsten Start anzeigen',
+    keepStartNumber: 'Startnummer nach dem Erfassen beibehalten',
+    keepStartNumberHint:
+      'Praktisch, wenn Start und Ziel derselben Person direkt nacheinander erfasst werden.',
     transponder: 'Transponder-Modus',
     transponderHint:
       'Das Eingabefeld nimmt die Zeichenfolge eines Transponder-Lesers statt einer Startnummer an.',
@@ -168,6 +172,7 @@ export const de = {
 
 export const en: Translation<typeof de> = {
   title: 'Timekeeping',
+  backHome: 'Back to home',
   loading: 'Loading timekeeping …',
   loadFailed: 'Timekeeping could not be loaded.',
   forbidden: {
@@ -307,6 +312,9 @@ export const en: Translation<typeof de> = {
     beep: 'Beep for every recorded time',
     warningSound: 'Warning sound for an unknown start number',
     countdown: 'Show countdown to the next start',
+    keepStartNumber: 'Keep the start number after recording',
+    keepStartNumberHint:
+      'Useful when the start and finish of the same person are recorded one after the other.',
     transponder: 'Transponder mode',
     transponderHint:
       'The input takes the character sequence of a transponder reader, not a start number.',

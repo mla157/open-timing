@@ -256,6 +256,12 @@ export default function StartListPage() {
                   <h2 id={idOf('list')}>{t('admin.startList.listHeading')}</h2>
                   <LinkButton
                     variant="secondary"
+                    to={`/events/${encodeURIComponent(event.id)}/timekeeping`}
+                  >
+                    {t('admin.startList.openTimekeeping')}
+                  </LinkButton>
+                  <LinkButton
+                    variant="secondary"
                     to={`/admin/events/${encodeURIComponent(event.id)}/start-list/print`}
                   >
                     {t('admin.startList.openPrint')}

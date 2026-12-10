@@ -130,6 +130,14 @@ export function SettingsPanel({
           onChange({ countdown: event.target.checked });
         }}
       />
+      <Checkbox
+        label={t('timekeeping.settings.keepStartNumber')}
+        hint={t('timekeeping.settings.keepStartNumberHint')}
+        checked={settings.keepStartNumber}
+        onChange={(event) => {
+          onChange({ keepStartNumber: event.target.checked });
+        }}
+      />
       {transponderAvailable ? (
         <Checkbox
           label={t('timekeeping.settings.transponder')}

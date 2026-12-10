@@ -54,6 +54,7 @@ export const de = {
     'Die Startliste wurde ergänzt: {count} Anmeldungen haben Startnummer und Startzeit erhalten.',
   listHeading: 'Aktuelle Startliste',
   openPrint: 'Druckansicht öffnen',
+  openTimekeeping: 'Zeitnahme öffnen',
   caption: 'Startliste',
   print: {
     title: 'Startliste: {name}',
@@ -115,6 +116,7 @@ export const en: Translation<typeof de> = {
     'The start list was completed: {count} registrations received a start number and start time.',
   listHeading: 'Current start list',
   openPrint: 'Open print view',
+  openTimekeeping: 'Open timekeeping',
   caption: 'Start list',
   print: {
     title: 'Start list: {name}',

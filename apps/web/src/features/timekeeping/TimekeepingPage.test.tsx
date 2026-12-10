@@ -256,6 +256,26 @@ describe('recording by key (Req 17.1 to 17.6)', () => {
     expect(finish.checked).toBe(false);
   });
 
+  it('restores the record type of the device', async () => {
+    const settings = new MemorySettings();
+    settings.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ recordType: 'start' }));
+    await openReady({ settings });
+    expect((screen.getByRole('radio', { name: 'Start' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('radio', { name: 'Ziel' }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('keeps the start number after a record when the device asks for it', async () => {
+    const settings = new MemorySettings();
+    settings.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ keepStartNumber: true }));
+    const page = await openReady({ settings });
+    await fireEvent.change(input(), { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start erfassen' }));
+    await waitFor(() => {
+      expect(page.server.uploads).toHaveLength(1);
+    });
+    expect((input() as HTMLInputElement).value).toBe('7');
+  });
+
   it('uses a configured recording key instead of F5 (Req 17.7)', async () => {
     const user = userEvent.setup();
     const page = await openReady();

@@ -4,6 +4,7 @@
  * (Req 17.7). They belong to the device, not to an event, so every event opens the way the
  * timekeeper left the screen.
  */
+import type { RecordType } from '@open-timing/shared';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { DEFAULT_RECORDING_KEY, resolveRecordingKey } from './input';
 
@@ -18,6 +19,10 @@ export interface TimekeepingSettings {
   countdown: boolean;
   /** `KeyboardEvent.key` of the Recording_Key (Req 17.7). */
   recordingKey: string;
+  /** The record type of the last session, so a start station does not switch every time. */
+  recordType: RecordType;
+  /** Keep the typed start number after a record instead of clearing it. */
+  keepStartNumber: boolean;
 }
 
 export const DEFAULT_SETTINGS: TimekeepingSettings = {
@@ -26,6 +31,8 @@ export const DEFAULT_SETTINGS: TimekeepingSettings = {
   warningSound: false,
   countdown: false,
   recordingKey: DEFAULT_RECORDING_KEY,
+  recordType: 'finish',
+  keepStartNumber: false,
 };
 
 export const SETTINGS_STORAGE_KEY = 'open-timing.timekeeping.settings';
@@ -56,6 +63,11 @@ export function parseSettings(raw: string | null): TimekeepingSettings {
     recordingKey: resolveRecordingKey(
       typeof stored['recordingKey'] === 'string' ? stored['recordingKey'] : null,
     ),
+    recordType:
+      stored['recordType'] === 'start' || stored['recordType'] === 'finish'
+        ? stored['recordType']
+        : DEFAULT_SETTINGS.recordType,
+    keepStartNumber: flag(stored['keepStartNumber'], DEFAULT_SETTINGS.keepStartNumber),
   };
 }
 

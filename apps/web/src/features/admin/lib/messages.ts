@@ -6,6 +6,7 @@ export const de = {
     label: 'Bereiche der Verwaltung',
     events: 'Veranstaltungen',
     users: 'Benutzer',
+    audit: 'Protokoll',
   },
   common: {
     loadFailed: 'Die Daten konnten nicht geladen werden.',
@@ -36,6 +37,7 @@ export const en: Translation<typeof de> = {
     label: 'Administration sections',
     events: 'Events',
     users: 'Users',
+    audit: 'Audit log',
   },
   common: {
     loadFailed: 'The data could not be loaded.',

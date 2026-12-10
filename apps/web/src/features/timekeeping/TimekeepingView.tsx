@@ -1,5 +1,6 @@
 import { DEFAULT_MAX_RECORDS_PER_NUMBER } from '@open-timing/domain';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import type { EventView, RecordType, StartListEntry, TimeRecordView } from '../../api';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
@@ -131,7 +132,7 @@ export function TimekeepingView({
     stateRef.current = next;
     setInput(next);
   }, []);
-  const [recordType, setRecordType] = useState<RecordType>('finish');
+  const recordType = settings.recordType;
   const inputRef = useRef<HTMLInputElement>(null);
 
   // --- what the handlers read -------------------------------------------------------------------
@@ -233,7 +234,12 @@ export function TimekeepingView({
 
   const run = useCallback(
     (result: KeyResult, event?: { preventDefault(): void }) => {
-      commit(result.state);
+      const previous = stateRef.current;
+      const keepText =
+        latest.current?.settings.keepStartNumber === true &&
+        previous.mode === 'start-number' &&
+        previous.text !== '';
+      commit(keepText ? { ...result.state, text: previous.text } : result.state);
       const warnings = result.effects.flatMap((effect) =>
         effect.kind === 'warn' ? [effect.warning] : [],
       );
@@ -303,6 +309,9 @@ export function TimekeepingView({
   return (
     <div className="timekeeping">
       <header className="timekeeping-header">
+        <p className="timekeeping-header__back">
+          <Link to="/">{t('timekeeping.backHome')}</Link>
+        </p>
         <h1>{t('timekeeping.title')}</h1>
         <p className="timekeeping-header__event">{event.name}</p>
         <Checkbox
@@ -364,7 +373,9 @@ export function TimekeepingView({
           />
           <RecordControls
             recordType={recordType}
-            onRecordTypeChange={setRecordType}
+            onRecordTypeChange={(type) => {
+              onSettingsChange({ recordType: type });
+            }}
             mode={input.mode}
             text={input.text}
             onTextChange={(text) => {

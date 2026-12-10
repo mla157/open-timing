@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useParams } from 'react-router';
 import { useApi } from '../../../api';
 import { Alert } from '../../../components/Alert';
+import { LinkButton } from '../../../components/Button';
 import { usePageTitle } from '../../../hooks/usePageTitle';
 import { useI18n, type MessageKey } from '../../../i18n';
 import NotFoundPage from '../../not-found';
@@ -84,6 +85,11 @@ function EventFrame({ context }: { context: EventContextValue }) {
               {format.isoDate(event.date)} · {event.location}
             </span>
           </p>
+          <div className="admin-toolbar admin-toolbar--wrap no-print">
+            <LinkButton to={`/events/${encodeURIComponent(event.id)}/timekeeping`}>
+              {t('admin.events.layout.timekeeping')}
+            </LinkButton>
+          </div>
           <nav className="admin-tabs" aria-label={t('admin.events.layout.navLabel')}>
             {TABS.map((tab) => (
               <NavLink key={tab.path} to={`${base}/${tab.path}`}>

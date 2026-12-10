@@ -201,6 +201,8 @@ describe('settings of the device', () => {
       warningSound: true,
       countdown: true,
       recordingKey: 'F9',
+      recordType: 'start' as const,
+      keepStartNumber: true,
     };
     expect(saveSettings(storage, settings)).toBe(true);
     expect(loadSettings(storage)).toEqual(settings);

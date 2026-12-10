@@ -6,8 +6,8 @@ coding agents should read `AGENTS.md` at the repository root.
 ## Done and verified
 
 - All specification tasks (`tasks.md`, tasks 1 to 18) are implemented. From the repository root,
-  `typecheck`, `lint`, `format:check`, `build`, `npm test` and `npm run test:e2e` are green: 86 test
-  files, 1386 tests pass, 114 skipped (PostgreSQL cases without `TEST_POSTGRES_URL`), and 6
+  `typecheck`, `lint`, `format:check`, `build`, `npm test` and `npm run test:e2e` are green: 89 test
+  files, 1393 tests pass, 114 skipped (PostgreSQL cases without `TEST_POSTGRES_URL`), and 7
   Playwright tests in Chromium.
 - Releases: v1.0.0, v1.0.1, v1.0.2 (2026-12-09). Multi-architecture Docker images (linux/amd64 and
   linux/arm64) are published on Docker Hub for 1.0.2 with tags `latest`, `1.0` and `1.0.2`; the
@@ -25,6 +25,14 @@ coding agents should read `AGENTS.md` at the repository root.
 - Signed-in users have a `/account` page: change the display name and password (ending the other
   sessions), list their sessions and log out other devices or everywhere. Covered by API and
   component tests.
+- The home page lists the events a signed-in user may work on with direct timekeeping, results and
+  management links; the event header has an “Open timekeeping” shortcut; start list, registrations
+  and results pages link to the next step in the workflow.
+- Public registration and results URLs are shown on the event settings page and can be copied to
+  the clipboard; the admin results page can copy its public URL as well.
+- Administrators have an audit log viewer at `/admin/audit` with pagination.
+- The timekeeping view has a back link and remembers the last start/finish type; an optional
+  device setting keeps the typed start number after a record.
 - Playwright browser tests (`e2e/`, `npm run test:e2e`) run in CI on Chromium: first-run setup,
   login/logout, the account page, event creation, public registration, start list, recording
   start/finish times, publishing results, the public results page and the 360 px layout.

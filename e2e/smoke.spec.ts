@@ -64,6 +64,18 @@ test.describe.serial('browser smoke', () => {
     await expect(page).toHaveURL(/\/admin\/events\/[^/]+\/settings$/);
     eventId = new URL(page.url()).pathname.split('/')[3] ?? '';
     expect(eventId).not.toBe('');
+    await expect(page.getByRole('link', { name: 'Open timekeeping' })).toBeVisible();
+  });
+
+  test('lists the event on the home page with a timekeeping link', async ({ page }) => {
+    await login(page);
+    await page.goto('/');
+    const item = page.getByRole('listitem').filter({ hasText: 'E2E Time Trial' });
+    await expect(item.getByRole('link', { name: 'Timekeeping' })).toHaveAttribute(
+      'href',
+      `/events/${eventId}/timekeeping`,
+    );
+    await expect(item.getByRole('link', { name: 'Manage' })).toBeVisible();
   });
 
   test('registers a participant through the public form', async ({ page }) => {

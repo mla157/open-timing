@@ -7,6 +7,8 @@ export { Checkbox } from './Checkbox';
 export type { CheckboxProps } from './Checkbox';
 export { ConfirmDialog } from './ConfirmDialog';
 export type { ConfirmDialogProps } from './ConfirmDialog';
+export { CopyButton } from './CopyButton';
+export type { CopyButtonProps } from './CopyButton';
 export { Dialog } from './Dialog';
 export type { DialogProps } from './Dialog';
 export { ErrorSummary } from './ErrorSummary';

@@ -69,7 +69,6 @@ export function AppLayout() {
               {t('layout.home')}
             </NavLink>
             {canManage ? <NavLink to="/admin">{t('layout.admin')}</NavLink> : null}
-            {auth.user === null ? null : <NavLink to="/account">{t('layout.account')}</NavLink>}
             {auth.user === null && !auth.setupRequired ? (
               <NavLink to="/login">{t('layout.login')}</NavLink>
             ) : null}
@@ -78,9 +77,9 @@ export function AppLayout() {
             <LanguageSwitcher />
             {auth.user === null ? null : (
               <div className="app-header__user">
-                <span className="app-header__user-name">
+                <NavLink to="/account" className="app-header__user-name">
                   {t('layout.signedInAs', { name: auth.user.displayName })}
-                </span>
+                </NavLink>
                 <Button
                   variant="secondary"
                   onClick={() => {

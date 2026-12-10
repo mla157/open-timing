@@ -171,5 +171,10 @@ export const messages = {
     dialog: {
       close: 'Dialog schließen',
     },
+    copy: {
+      label: 'Link kopieren',
+      copied: 'Kopiert',
+      failed: 'Der Link konnte nicht kopiert werden.',
+    },
   },
 } satisfies Messages;

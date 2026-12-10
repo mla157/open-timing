@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { isApiError, useApi, type RegistrationView } from '../../../api';
-import { Button } from '../../../components/Button';
+import { Button, LinkButton } from '../../../components/Button';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Select } from '../../../components/Select';
 import { Table, type SortState, type TableColumn } from '../../../components/Table';
@@ -247,6 +247,12 @@ export default function RegistrationsPage() {
         >
           {t('admin.registrations.exportCsv')}
         </DownloadButton>
+        <LinkButton
+          variant="secondary"
+          to={`/admin/events/${encodeURIComponent(event.id)}/start-list`}
+        >
+          {t('admin.registrations.openStartList')}
+        </LinkButton>
       </div>
 
       {notice}

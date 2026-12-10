@@ -4,6 +4,7 @@ import { useApi, type EventView } from '../../../api';
 import { Button } from '../../../components/Button';
 import { Checkbox } from '../../../components/Checkbox';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { CopyButton } from '../../../components/CopyButton';
 import { ErrorSummary } from '../../../components/ErrorSummary';
 import { TextField } from '../../../components/TextField';
 import { usePageTitle } from '../../../hooks/usePageTitle';
@@ -110,9 +111,12 @@ export default function ResultsPage() {
               : 'admin.results.statusUnpublished',
           )}
         </p>
-        <p>
-          {t('admin.results.publicAddress')} <Link to={publicPath}>{publicUrl}</Link>
-        </p>
+        <div className="admin-toolbar admin-toolbar--wrap">
+          <p>
+            {t('admin.results.publicAddress')} <Link to={publicPath}>{publicUrl}</Link>
+          </p>
+          <CopyButton value={publicUrl} />
+        </div>
         <div>
           {event.resultsPublished ? (
             <Button
