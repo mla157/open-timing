@@ -99,6 +99,9 @@ export default function HomePage() {
         <h1 id="home-hero-heading">{t('home.title')}</h1>
         <p className="home-hero__intro">{t('home.intro')}</p>
         <div className="home-hero__actions">
+          <LinkButton to="/events" variant="secondary">
+            {t('home.upcomingEvents')}
+          </LinkButton>
           {auth.user === null ? <LinkButton to="/login">{t('home.login')}</LinkButton> : null}
           {canManage ? (
             <LinkButton to="/admin" variant="secondary">
