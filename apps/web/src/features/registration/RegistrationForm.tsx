@@ -1,6 +1,6 @@
 import { GENDERS } from '@open-timing/shared';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useApi, type PublicEvent, type RegistrationClosedReason } from '../../api';
+import { isApiError, useApi, type PublicEvent, type RegistrationClosedReason } from '../../api';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
 import { ErrorSummary, type ErrorSummaryItem } from '../../components/ErrorSummary';
@@ -8,6 +8,7 @@ import { Select } from '../../components/Select';
 import { TextField } from '../../components/TextField';
 import { VisuallyHidden } from '../../components/VisuallyHidden';
 import { useI18n } from '../../i18n';
+import { enqueue } from './offline';
 import {
   NO_FEEDBACK,
   fieldMessage,
@@ -42,6 +43,8 @@ export interface RegistrationFormProps {
   focusOnMount?: boolean;
   /** The server accepted the registration. `firstName` is what the participant entered. */
   onRegistered(firstName: string): void;
+  /** Without a connection: the registration is saved on the device instead. */
+  onQueued(firstName: string): void;
   /** The server says registration is closed now, although the form was offered. */
   onClosed(reason: RegistrationClosedReason): void;
   /** The server no longer knows the event. */
@@ -57,6 +60,7 @@ export function RegistrationForm({
   event,
   focusOnMount = false,
   onRegistered,
+  onQueued,
   onClosed,
   onNotFound,
 }: RegistrationFormProps) {
@@ -104,7 +108,16 @@ export function RegistrationForm({
       const outcome = interpretSubmitError(error);
       if (outcome.kind === 'closed') onClosed(outcome.reason);
       else if (outcome.kind === 'not-found') onNotFound();
-      else setFeedback(outcome.feedback);
+      else if (isApiError(error) && error.status === 0) {
+        // No connection: keep the registration on the device and send it later (roadmap 6.4).
+        const saved = enqueue({
+          eventId: event.id,
+          input: checked.input,
+          firstName: checked.input.firstName,
+        });
+        if (saved) onQueued(checked.input.firstName);
+        else setFeedback({ fields: {}, problem: { kind: 'offlineSaveFailed' } });
+      } else setFeedback(outcome.feedback);
     } finally {
       submitting.current = false;
       setPending(false);

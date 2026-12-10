@@ -76,6 +76,25 @@ export const de = {
     retryAfter_other: 'Bitte versuchen Sie es in {count} Minuten erneut.',
     retryLater: 'Bitte versuchen Sie es in einigen Minuten erneut.',
   },
+  offline: {
+    banner:
+      'Keine Verbindung. Anmeldungen werden auf diesem Gerät gespeichert und gesendet, sobald die Verbindung wieder da ist.',
+    cached:
+      'Der Server ist nicht erreichbar. Angezeigt wird die zuletzt geladene Version der Veranstaltung.',
+    savedTitle: 'Anmeldung gespeichert',
+    savedText:
+      'Danke, {name}! Die Anmeldung für „{event}“ ist auf diesem Gerät gespeichert und wird übertragen, sobald die Verbindung wieder da ist.',
+    queued_one: '{count} gespeicherte Anmeldung wartet auf die Übertragung.',
+    queued_other: '{count} gespeicherte Anmeldungen warten auf die Übertragung.',
+    sent_one: '{count} gespeicherte Anmeldung wurde übertragen.',
+    sent_other: '{count} gespeicherte Anmeldungen wurden übertragen.',
+    failed_one: '{count} Anmeldung konnte noch nicht übertragen werden.',
+    failed_other: '{count} Anmeldungen konnten noch nicht übertragen werden.',
+    sendNow: 'Jetzt senden',
+    sending: 'Wird gesendet …',
+    storageFailed:
+      'Die Anmeldung konnte auf diesem Gerät nicht gespeichert werden. Bitte versuchen Sie es erneut, sobald die Verbindung wieder da ist.',
+  },
   success: {
     title: 'Anmeldung eingegangen',
     text: 'Danke, {name}! Ihre Anmeldung für „{event}“ ist eingegangen.',
@@ -156,6 +175,24 @@ export const en: Translation<typeof de> = {
     retryAfter_one: 'Please try again in {count} minute.',
     retryAfter_other: 'Please try again in {count} minutes.',
     retryLater: 'Please try again in a few minutes.',
+  },
+  offline: {
+    banner:
+      'No connection. Registrations are saved on this device and sent when the connection returns.',
+    cached: 'The server cannot be reached. Showing the last loaded version of the event page.',
+    savedTitle: 'Registration saved',
+    savedText:
+      'Thank you, {name}! The registration for “{event}” is saved on this device and will be sent when the connection returns.',
+    queued_one: '{count} saved registration is waiting to be sent.',
+    queued_other: '{count} saved registrations are waiting to be sent.',
+    sent_one: '{count} saved registration was sent.',
+    sent_other: '{count} saved registrations were sent.',
+    failed_one: '{count} registration could not be sent yet.',
+    failed_other: '{count} registrations could not be sent yet.',
+    sendNow: 'Send now',
+    sending: 'Sending …',
+    storageFailed:
+      'The registration could not be saved on this device. Please try again when the connection returns.',
   },
   success: {
     title: 'Registration received',

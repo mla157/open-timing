@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiClient, createApi, type PublicEvent } from '../../api';
 import { LanguageSwitcher } from '../../i18n';
 import { expectNoA11yViolations } from '../../test/axe';
@@ -13,6 +13,7 @@ import {
 } from '../../test/fake-api';
 import { renderWithProviders } from '../../test/render';
 import { readSource } from '../../test/read-source';
+import { cacheEvent, loadQueue } from './offline';
 import RegistrationPage from './RegistrationPage';
 
 const EVENT: PublicEvent = {
@@ -523,7 +524,8 @@ describe('answers of the server', () => {
     expect(document.querySelector('form')).toBeNull();
   });
 
-  it('shows the network message when the server cannot be reached', async () => {
+  it('saves the registration on the device when the server cannot be reached', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const { posts: sent } = renderWithRegister(() =>
       Promise.reject(new TypeError('Failed to fetch')),
     );
@@ -531,14 +533,72 @@ describe('answers of the server', () => {
     const user = userEvent.setup({ delay: null });
     await fill(user);
     await user.click(submitButton());
-    const list = await screen.findByRole('alert');
     expect(
-      within(list).getByText(
-        'Der Server ist nicht erreichbar. Bitte prüfen Sie die Netzwerkverbindung.',
+      await screen.findByRole('heading', { level: 2, name: 'Anmeldung gespeichert' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Die Anmeldung für „Frühjahrs-Zeitfahren“ ist auf diesem Gerät gespeichert/),
+    ).toBeTruthy();
+    expect(screen.getByText('1 gespeicherte Anmeldung wartet auf die Übertragung.')).toBeTruthy();
+    expect(sent).toHaveLength(1);
+    expect(loadQueue()).toHaveLength(1);
+    onLine.mockRestore();
+  });
+});
+
+describe('the offline registration desk (roadmap 6.4)', () => {
+  it('shows the offline banner and the cached event page without a connection', async () => {
+    cacheEvent(EVENT);
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const fetchImpl: typeof fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+    const api = createApi(new ApiClient({ fetch: fetchImpl }));
+    renderWithProviders(page, { api, route: '/events/e1/register' });
+
+    expect(
+      await screen.findByText(
+        'Keine Verbindung. Anmeldungen werden auf diesem Gerät gespeichert und gesendet, sobald die Verbindung wieder da ist.',
       ),
     ).toBeTruthy();
-    expect(sent).toHaveLength(1);
-    expect((firstName() as HTMLInputElement).value).toBe('Anna');
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Frühjahrs-Zeitfahren' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Der Server ist nicht erreichbar. Angezeigt wird die zuletzt geladene Version der Veranstaltung.',
+      ),
+    ).toBeTruthy();
+    onLine.mockRestore();
+  });
+
+  it('does not show the cached page when the server says the event is gone', async () => {
+    cacheEvent(EVENT);
+    renderPage({ 'GET /api/public/events/e1': { status: 404, body: { error: 'not_found' } } });
+    expect(await screen.findByText('Veranstaltung nicht gefunden')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Frühjahrs-Zeitfahren' })).toBeNull();
+  });
+
+  it('sends the saved registrations when the connection returns', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    let connected = false;
+    const { posts: sent } = renderWithRegister(() =>
+      connected
+        ? Promise.resolve(json(201, { registrationId: 'r1', assignmentStatus: 'assigned' }))
+        : Promise.reject(new TypeError('Failed to fetch')),
+    );
+    await waitForForm();
+    const user = userEvent.setup({ delay: null });
+    await fill(user);
+    await user.click(submitButton());
+    await screen.findByRole('heading', { level: 2, name: 'Anmeldung gespeichert' });
+    expect(loadQueue()).toHaveLength(1);
+
+    connected = true;
+    onLine.mockReturnValue(true);
+    fireEvent(window, new Event('online'));
+    expect(await screen.findByText('1 gespeicherte Anmeldung wurde übertragen.')).toBeTruthy();
+    expect(loadQueue()).toHaveLength(0);
+    expect(sent).toHaveLength(2);
+    onLine.mockRestore();
   });
 });
 

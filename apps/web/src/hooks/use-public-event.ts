@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isApiError, useApi, type PublicEvent } from '../api';
+import { cacheEvent, cachedEvent } from '../features/registration/offline';
 
 export type EventLoad =
   | { status: 'loading' }
-  | { status: 'ready'; event: PublicEvent }
+  /** `fromCache`: the server was unreachable and the last loaded copy is shown. */
+  | { status: 'ready'; event: PublicEvent; fromCache?: boolean }
   | { status: 'not-found' }
   | { status: 'failed'; error: unknown };
 
@@ -14,6 +16,10 @@ const NOT_FOUND: EventLoad = { status: 'not-found' };
  * Loads the public data of an event: name, date, location, privacy notice, and whether
  * registration is open (Req 1.1, 1.6). Used by the registration form and the public event page.
  * `reload` tries again after a failure.
+ *
+ * Every successful answer is cached on the device, so a registration desk without connectivity
+ * can still open the page (roadmap 6.4). A network failure falls back to that copy; a 404 never
+ * does, because the event may really be gone.
  */
 export function usePublicEvent(eventId: string) {
   const api = useApi();
@@ -25,13 +31,19 @@ export function usePublicEvent(eventId: string) {
     setLoad(LOADING);
     api.public.event(eventId, controller.signal).then(
       (event) => {
-        if (!controller.signal.aborted) setLoad({ status: 'ready', event });
+        if (controller.signal.aborted) return;
+        cacheEvent(event);
+        setLoad({ status: 'ready', event });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        setLoad(
-          isApiError(error) && error.status === 404 ? NOT_FOUND : { status: 'failed', error },
-        );
+        if (isApiError(error) && error.status === 404) {
+          setLoad(NOT_FOUND);
+          return;
+        }
+        const cached = cachedEvent(eventId);
+        if (cached !== undefined) setLoad({ status: 'ready', event: cached, fromCache: true });
+        else setLoad({ status: 'failed', error });
       },
     );
     return () => {

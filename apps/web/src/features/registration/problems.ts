@@ -14,6 +14,7 @@ export type FieldIssues = Partial<Record<FieldName, FieldIssue>>;
 export type SubmitProblem =
   | { kind: 'duplicate' }
   | { kind: 'rateLimited'; retryAfterSeconds?: number | undefined }
+  | { kind: 'offlineSaveFailed' }
   | { kind: 'failed'; error: unknown };
 
 export interface Feedback {
@@ -132,6 +133,8 @@ export function problemMessage(t: Translate, problem: SubmitProblem): string {
           : t('registration.errors.retryAfter', { count: Math.max(1, Math.ceil(seconds / 60)) });
       return `${t('registration.errors.rateLimited')} ${hint}`;
     }
+    case 'offlineSaveFailed':
+      return t('registration.offline.storageFailed');
     case 'failed':
       return describeError(t, problem.error);
   }

@@ -11,11 +11,15 @@ import { ClosedNotice } from './ClosedNotice';
 import { Confirmation } from './Confirmation';
 import { EventSummary } from './EventSummary';
 import { RegistrationForm } from './RegistrationForm';
+import { useRegistrationQueue, type RegistrationQueue } from './use-registration-queue';
 import './registration.css';
 
 /**
  * Public self-registration (Req 1, 12.3, 13.4): no login. Shows the event, then one of: the form,
  * the message that registration is closed (the form is not rendered then), or the confirmation.
+ *
+ * Without a connection the last loaded event page stays usable and registrations are saved on
+ * the device until they can be sent (roadmap 6.4).
  */
 export default function RegistrationPage() {
   const { eventId = '' } = useParams();
@@ -23,13 +27,38 @@ export default function RegistrationPage() {
   return <RegistrationView key={eventId} eventId={eventId} />;
 }
 
+/** The state of the offline queue: waiting entries, delivered ones and refused ones. */
+function QueueNotice({ queue }: { queue: RegistrationQueue }) {
+  const { t } = useI18n();
+  if (queue.queued === 0 && queue.sent === 0 && queue.failed === 0) return null;
+  return (
+    <Alert variant={queue.failed > 0 ? 'warning' : 'info'}>
+      {queue.queued > 0 ? <p>{t('registration.offline.queued', { count: queue.queued })}</p> : null}
+      {queue.sent > 0 ? <p>{t('registration.offline.sent', { count: queue.sent })}</p> : null}
+      {queue.failed > 0 ? <p>{t('registration.offline.failed', { count: queue.failed })}</p> : null}
+      {queue.queued > 0 ? (
+        <Button
+          variant="secondary"
+          disabled={queue.sending || !queue.online}
+          onClick={() => {
+            void queue.flush();
+          }}
+        >
+          {queue.sending ? t('registration.offline.sending') : t('registration.offline.sendNow')}
+        </Button>
+      ) : null}
+    </Alert>
+  );
+}
+
 function RegistrationView({ eventId }: { eventId: string }) {
   const { t } = useI18n();
   usePageTitle(t('registration.title'));
   const { load, reload, markNotFound } = usePublicEvent(eventId);
+  const queue = useRegistrationQueue();
   /** Set when the server refuses a submission because registration closed in the meantime. */
   const [closedNow, setClosedNow] = useState<RegistrationClosedReason>();
-  const [confirmed, setConfirmed] = useState<{ firstName: string }>();
+  const [result, setResult] = useState<{ kind: 'registered' | 'queued'; firstName: string }>();
   const [again, setAgain] = useState(false);
 
   let body: ReactNode;
@@ -64,12 +93,13 @@ function RegistrationView({ eventId }: { eventId: string }) {
           <EventSummary event={event} />
           {reason !== undefined ? (
             <ClosedNotice event={event} reason={reason} />
-          ) : confirmed !== undefined ? (
+          ) : result !== undefined ? (
             <Confirmation
               eventName={event.name}
-              firstName={confirmed.firstName}
+              firstName={result.firstName}
+              queued={result.kind === 'queued'}
               onRegisterAnother={() => {
-                setConfirmed(undefined);
+                setResult(undefined);
                 setAgain(true);
               }}
             />
@@ -78,7 +108,11 @@ function RegistrationView({ eventId }: { eventId: string }) {
               event={event}
               focusOnMount={again}
               onRegistered={(firstName) => {
-                setConfirmed({ firstName });
+                setResult({ kind: 'registered', firstName });
+              }}
+              onQueued={(firstName) => {
+                queue.refresh();
+                setResult({ kind: 'queued', firstName });
               }}
               onClosed={setClosedNow}
               onNotFound={markNotFound}
@@ -93,6 +127,11 @@ function RegistrationView({ eventId }: { eventId: string }) {
   return (
     <div className="registration stack">
       <h1>{t('registration.title')}</h1>
+      {queue.online ? null : <Alert variant="warning">{t('registration.offline.banner')}</Alert>}
+      {load.status === 'ready' && load.fromCache === true ? (
+        <Alert variant="info">{t('registration.offline.cached')}</Alert>
+      ) : null}
+      <QueueNotice queue={queue} />
       {body}
     </div>
   );
