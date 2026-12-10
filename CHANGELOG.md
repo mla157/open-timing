@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/mla157/open-timing/compare/v1.0.2...v1.1.0) (2026-12-10)
+
+
+### Features
+
+* add self-service account page and browser E2E tests ([7ccb6af](https://github.com/mla157/open-timing/commit/7ccb6afd9fbb03702947e11f8d40ab6e02917429))
+* improve navigation, sharing and timekeeping usability ([3085545](https://github.com/mla157/open-timing/commit/3085545a784230aa4fef6e86e58eef408db8994b))
+
 ## [1.0.2](https://github.com/mla157/open-timing/compare/v1.0.1...v1.0.2) (2026-12-09)
 
 
