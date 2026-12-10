@@ -26,8 +26,8 @@ describe('createTranslate', () => {
   });
 
   it('shows the German text when the active language has none (fallback)', () => {
-    // `fr` is not offered, so no dictionary exists for it at all.
-    expect(createTranslate('fr')('common.save')).toBe('Speichern');
+    // `xx` is not offered, so no dictionary exists for it at all.
+    expect(createTranslate('xx')('common.save')).toBe('Speichern');
   });
 
   it('knows which keys exist', () => {

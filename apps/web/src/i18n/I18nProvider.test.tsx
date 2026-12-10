@@ -27,7 +27,7 @@ describe('I18nProvider', () => {
   it.each([
     [['de-DE', 'en'], 'de|Speichern|1.234,5'],
     [['en-US', 'de'], 'en|Save|1,234.5'],
-    [['fr-FR'], 'de|Speichern|1.234,5'],
+    [['fr-FR'], /^fr\|Enregistrer\|1\s234,5$/],
     [['ja', 'it'], 'de|Speichern|1.234,5'],
   ])('selects the language from the browser preference %j (Req 13.2, 13.6)', (languages, text) => {
     setBrowserLanguages(languages);
@@ -61,6 +61,7 @@ describe('I18nProvider', () => {
     expect(Array.from((select as HTMLSelectElement).options).map((o) => o.textContent)).toEqual([
       'Deutsch',
       'English',
+      'Français',
     ]);
     await userEvent.setup().selectOptions(select, 'en');
     expect(screen.getByText('en|Save|1,234.5')).toBeTruthy();
