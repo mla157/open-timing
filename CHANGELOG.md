@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/mla157/open-timing/compare/v1.4.0...v1.4.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* disable password change and session controls on demo instances ([61d2399](https://github.com/mla157/open-timing/commit/61d23999d4151a804d3ce3a8b1aed4f66ff97efc))
+
 ## [1.4.0](https://github.com/mla157/open-timing/compare/v1.3.0...v1.4.0) (2026-12-11)
 
 
