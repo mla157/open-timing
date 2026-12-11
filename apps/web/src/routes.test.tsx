@@ -41,16 +41,20 @@ function renderApp(path: string, api: Api, locale = 'de') {
   return { ...view, router };
 }
 
+const meta = { version: '1.2.3', revision: null, legal: null };
+
 const anonymous = () =>
   createFakeApi({
     'GET /api/setup/status': { body: { setupRequired: false } },
     'GET /api/auth/me': unauthorized,
+    'GET /api/meta': { body: meta },
   }).api;
 
 const signedIn = (roles: string[]) =>
   createFakeApi({
     'GET /api/setup/status': { body: { setupRequired: false } },
     'GET /api/auth/me': { body: user(roles) },
+    'GET /api/meta': { body: meta },
   }).api;
 
 describe('routes', () => {
@@ -64,6 +68,7 @@ describe('routes', () => {
     ['/events/e1', 'Veranstaltung'],
     ['/events/e1/results', 'Ergebnisse'],
     ['/changelog', 'Änderungen'],
+    ['/impressum', 'Impressum'],
     ['/demo', 'Demo'],
     ['/no/such/page', 'Seite nicht gefunden'],
   ])('shows %s to anonymous visitors', async (path, heading) => {

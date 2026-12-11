@@ -46,6 +46,7 @@ export const messages: Translation<typeof de> = {
     version: 'Version {version}',
     changelog: 'Changelog',
     sourceCode: 'Source code on GitHub',
+    imprint: 'Legal notice',
     navigated: 'Page opened: {title}',
   },
   pwa: {

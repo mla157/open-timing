@@ -39,6 +39,7 @@ export const routes: RouteObject[] = [
       { path: 'events/:eventId/start-list', lazy: page(() => import('./features/start-list')) },
       { path: 'events/:eventId', lazy: page(() => import('./features/event')) },
       { path: 'changelog', lazy: page(() => import('./features/changelog')) },
+      { path: 'impressum', lazy: page(() => import('./features/impressum')) },
       { path: 'demo', lazy: page(() => import('./features/demo')) },
 
       // Own account (any signed-in user)

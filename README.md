@@ -37,6 +37,8 @@ database.
 - **Data exchange.** Registration CSV and Event JSON export and import.
 - **Operations.** Health endpoint at `/health`, OpenAPI document at `/api/openapi.json`,
   automatic database migration on start, SQLite by default and PostgreSQL optionally.
+- **Legal notice.** An `/impressum` page with the operator details from the `LEGAL_*`
+  environment variables (§ 5 DDG, § 18 (2) MStV), linked in the footer.
 - **Languages.** German and English. See [Languages](#languages).
 
 ## Quick start with Docker

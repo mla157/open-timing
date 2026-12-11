@@ -81,6 +81,8 @@ function FooterMeta() {
       <a href={REPO_URL} target="_blank" rel="noreferrer">
         {t('layout.sourceCode')}
       </a>
+      {' · '}
+      <Link to="/impressum">{t('layout.imprint')}</Link>
     </p>
   );
 }

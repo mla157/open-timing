@@ -43,6 +43,40 @@ describe('loadConfig', () => {
     expect(config.database).toEqual({ kind: 'postgres', url: 'postgres://u:p@db:5432/ot' });
   });
 
+  it('reads the Impressum details when the legal notice is configured', () => {
+    const legal = loadConfig({
+      LEGAL_PROVIDER_NAME: 'Radsportverein Musterstadt e.V.',
+      LEGAL_REPRESENTED_BY: 'Vorstand: Max Mustermann',
+      LEGAL_STREET: 'Musterstraße 1',
+      LEGAL_POSTAL_CODE: '12345',
+      LEGAL_CITY: 'Musterstadt',
+      LEGAL_EMAIL: 'info@example.org',
+      LEGAL_PHONE: '+49 123 456789',
+      LEGAL_REGISTER_COURT: 'Amtsgericht Musterstadt',
+      LEGAL_REGISTER_NUMBER: 'VR 1234',
+      LEGAL_VAT_ID: 'DE123456789',
+      LEGAL_RESPONSIBLE_PERSON: 'Max Mustermann',
+    }).legal;
+    expect(legal).toEqual({
+      providerName: 'Radsportverein Musterstadt e.V.',
+      representedBy: 'Vorstand: Max Mustermann',
+      street: 'Musterstraße 1',
+      postalCode: '12345',
+      city: 'Musterstadt',
+      country: 'Deutschland',
+      email: 'info@example.org',
+      phone: '+49 123 456789',
+      registerCourt: 'Amtsgericht Musterstadt',
+      registerNumber: 'VR 1234',
+      vatId: 'DE123456789',
+      responsiblePerson: 'Max Mustermann',
+    });
+  });
+
+  it('leaves the legal notice unset without LEGAL_* variables', () => {
+    expect(loadConfig({}).legal).toBeUndefined();
+  });
+
   it('reads SMTP settings when SMTP_HOST is set (Req 11.10)', () => {
     const config = loadConfig({
       SMTP_HOST: 'mail.example.org',
@@ -92,6 +126,27 @@ describe('loadConfig', () => {
     ['BACKUP_GENERATIONS', { BACKUP_GENERATIONS: '-1' }],
     ['BACKUP_GENERATIONS', { BACKUP_GENERATIONS: 'many' }],
     ['RATE_LIMIT_STORE', { RATE_LIMIT_STORE: 'file' }],
+    ['LEGAL_PROVIDER_NAME', { LEGAL_STREET: 'Musterstraße 1' }],
+    ['LEGAL_STREET', { LEGAL_PROVIDER_NAME: 'Verein' }],
+    [
+      'LEGAL_EMAIL',
+      {
+        LEGAL_PROVIDER_NAME: 'Verein',
+        LEGAL_STREET: 'Musterstraße 1',
+        LEGAL_POSTAL_CODE: '12345',
+        LEGAL_CITY: 'Musterstadt',
+      },
+    ],
+    [
+      'LEGAL_EMAIL',
+      {
+        LEGAL_PROVIDER_NAME: 'Verein',
+        LEGAL_STREET: 'Musterstraße 1',
+        LEGAL_POSTAL_CODE: '12345',
+        LEGAL_CITY: 'Musterstadt',
+        LEGAL_EMAIL: 'not-an-email',
+      },
+    ],
   ])('rejects an invalid or missing setting and names %s (Req 11.3)', (setting, env) => {
     expect(settingOf(env)).toBe(setting);
   });

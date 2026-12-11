@@ -13,8 +13,7 @@ Whitespace around a value is removed, and an empty value counts as not set.
 With Docker Compose, put the variables in a `.env` file next to `docker-compose.yml` (start from
 `.env.example`). The compose file passes these variables on to the container: `PUBLIC_URL`,
 `TRUST_PROXY`, `LOG_LEVEL`, `SESSION_TIMEOUT_MINUTES`, `DEMO_MODE`, `BACKUP_GENERATIONS`,
-`RATE_LIMIT_STORE`, `DATABASE_URL` and the
-`SMTP_*` variables.
+`RATE_LIMIT_STORE`, `DATABASE_URL`, the `SMTP_*` variables and the `LEGAL_*` variables.
 Compose also reads a few variables for itself and does not pass them on: `OPEN_TIMING_PORT`
 (host port), `OPEN_TIMING_IMAGE` and the `POSTGRES_*` values of the optional PostgreSQL service.
 
@@ -83,6 +82,45 @@ reset that deletes every row of the database and seeds it again.
 > **Warning:** a demo instance is public and disposable. The reset wipes all data, and every
 > visitor can sign in and change things. Never enable `DEMO_MODE` on an instance that holds real
 > events or accounts.
+
+## Legal notice (Impressum)
+
+The page `/impressum` shows the operator details required by § 5 DDG and § 18 (2) MStV. All
+`LEGAL_*` variables are optional as a group: when none is set, the page says that the notice is
+not configured. As soon as one is set, `LEGAL_PROVIDER_NAME`, `LEGAL_STREET`,
+`LEGAL_POSTAL_CODE`, `LEGAL_CITY` and `LEGAL_EMAIL` are required, so a half-configured notice
+cannot go live. The values are public: every visitor of the page can read them.
+
+| Variable                      | Type   | Default       | Meaning                                                                                                                           |
+| ----------------------------- | ------ | ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `LEGAL_PROVIDER_NAME`         | string | not set       | Name of the operator, for a club or company with its legal form (for example `Radsportverein Musterstadt e.V.`).                  |
+| `LEGAL_REPRESENTED_BY`        | string | not set       | Person(s) authorized to represent the operator (for example `Vorstand: Max Mustermann`).                                          |
+| `LEGAL_STREET`                | string | not set       | Street and house number of the operator.                                                                                          |
+| `LEGAL_POSTAL_CODE`           | string | not set       | Postal code.                                                                                                                      |
+| `LEGAL_CITY`                  | string | not set       | City.                                                                                                                             |
+| `LEGAL_COUNTRY`               | string | `Deutschland` | Country.                                                                                                                          |
+| `LEGAL_EMAIL`                 | email  | not set       | Email address for quick electronic contact.                                                                                       |
+| `LEGAL_PHONE`                 | string | not set       | Phone number for immediate contact.                                                                                               |
+| `LEGAL_REGISTER_COURT`        | string | not set       | Register court, when the operator is entered in a register (for example `Amtsgericht Musterstadt`).                               |
+| `LEGAL_REGISTER_NUMBER`       | string | not set       | Register number (for example `VR 1234`).                                                                                          |
+| `LEGAL_VAT_ID`                | string | not set       | VAT identification number according to § 27 a UStG.                                                                               |
+| `LEGAL_RESPONSIBLE_PERSON`    | string | not set       | Person responsible for journalistic-editorial content according to § 18 (2) MStV. Without it the provider name is shown.          |
+| `LEGAL_SUPERVISORY_AUTHORITY` | string | not set       | Supervisory authority, when the operator's activity is subject to one.                                                            |
+| `LEGAL_DISPUTE_STATEMENT`     | string | not set       | Statement about consumer dispute resolution (VSBG), for example whether the operator is willing to take part in such a procedure. |
+
+Example:
+
+```sh
+LEGAL_PROVIDER_NAME="Radsportverein Musterstadt e.V."
+LEGAL_REPRESENTED_BY="Vorstand: Max Mustermann"
+LEGAL_STREET="Musterstraße 1"
+LEGAL_POSTAL_CODE=12345
+LEGAL_CITY=Musterstadt
+LEGAL_EMAIL=info@example.org
+LEGAL_REGISTER_COURT=Amtsgericht Musterstadt
+LEGAL_REGISTER_NUMBER="VR 1234"
+LEGAL_RESPONSIBLE_PERSON="Max Mustermann"
+```
 
 ## Example
 

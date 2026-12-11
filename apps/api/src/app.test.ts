@@ -66,17 +66,39 @@ function suite(kind: DbKind, skip: boolean): void {
         );
       });
 
-      it('reports version and revision for the page footer', async () => {
+      it('reports version, revision and legal notice for the page footer', async () => {
         const { app } = await create();
         const res = await app.inject({ method: 'GET', url: '/api/meta' });
         expect(res.statusCode).toBe(200);
-        const body = res.json<{ version: string; revision: string | null }>();
+        const body = res.json<{ version: string; revision: string | null; legal: unknown }>();
         const { version } = JSON.parse(
           fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'),
         ) as { version: string };
         expect(body.version).toBe(version);
         // The test environment is not a Docker build, so there is no revision.
         expect(body.revision).toBeNull();
+        // Without LEGAL_* variables there is no Impressum to show.
+        expect(body.legal).toBeNull();
+      });
+
+      it('serves the configured Impressum details', async () => {
+        const { app } = await create({
+          LEGAL_PROVIDER_NAME: 'Radsportverein Musterstadt e.V.',
+          LEGAL_STREET: 'Musterstraße 1',
+          LEGAL_POSTAL_CODE: '12345',
+          LEGAL_CITY: 'Musterstadt',
+          LEGAL_EMAIL: 'info@example.org',
+        });
+        const res = await app.inject({ method: 'GET', url: '/api/meta' });
+        expect(res.statusCode).toBe(200);
+        expect(res.json<{ legal: unknown }>().legal).toEqual({
+          providerName: 'Radsportverein Musterstadt e.V.',
+          street: 'Musterstraße 1',
+          postalCode: '12345',
+          city: 'Musterstadt',
+          country: 'Deutschland',
+          email: 'info@example.org',
+        });
       });
 
       it('rejects invalid input with a list of invalid fields (Req 1.3, 12.2)', async () => {

@@ -51,6 +51,7 @@ export const messages = {
     version: 'Version {version}',
     changelog: 'Änderungen',
     sourceCode: 'Quellcode auf GitHub',
+    imprint: 'Impressum',
     navigated: 'Seite geöffnet: {title}',
   },
   pwa: {

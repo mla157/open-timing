@@ -36,6 +36,21 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # Operator details for /impressum. All empty: the page says it is not configured.
+      LEGAL_PROVIDER_NAME: ${LEGAL_PROVIDER_NAME:-}
+      LEGAL_REPRESENTED_BY: ${LEGAL_REPRESENTED_BY:-}
+      LEGAL_STREET: ${LEGAL_STREET:-}
+      LEGAL_POSTAL_CODE: ${LEGAL_POSTAL_CODE:-}
+      LEGAL_CITY: ${LEGAL_CITY:-}
+      LEGAL_COUNTRY: ${LEGAL_COUNTRY:-}
+      LEGAL_EMAIL: ${LEGAL_EMAIL:-}
+      LEGAL_PHONE: ${LEGAL_PHONE:-}
+      LEGAL_REGISTER_COURT: ${LEGAL_REGISTER_COURT:-}
+      LEGAL_REGISTER_NUMBER: ${LEGAL_REGISTER_NUMBER:-}
+      LEGAL_VAT_ID: ${LEGAL_VAT_ID:-}
+      LEGAL_RESPONSIBLE_PERSON: ${LEGAL_RESPONSIBLE_PERSON:-}
+      LEGAL_SUPERVISORY_AUTHORITY: ${LEGAL_SUPERVISORY_AUTHORITY:-}
+      LEGAL_DISPUTE_STATEMENT: ${LEGAL_DISPUTE_STATEMENT:-}
     volumes:
       # Named volume for /data (the SQLite file). It is writable by the non-root user (uid 1000)
       # of the image. To use a host directory instead, create it and run: chown 1000:1000 <dir>
