@@ -67,6 +67,8 @@ every server start - do not store anything you care about.
   full-screen live scoreboard for a venue display, and CSV and PDF export. See
   [docs/results-and-truncation.md](docs/results-and-truncation.md) for how times are truncated
   and ranked.
+- **Championship series.** Aggregate several events into one ranking per age group (sum of
+  placings or the best N), with public standings that include only published events.
 - **Certificates.** Certificate (Urkunde) PDFs for single participants or all of them, with an
   optional background image. Certificates and printable start-number cards carry a QR code to the
   participant lookup.

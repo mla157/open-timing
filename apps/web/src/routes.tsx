@@ -34,6 +34,7 @@ export const routes: RouteObject[] = [
 
       // Public pages (tasks 15.3, 15.4)
       { path: 'events', lazy: page(() => import('./features/events')) },
+      { path: 'series/:seriesId', lazy: page(() => import('./features/series')) },
       { path: 'events/:eventId/register', lazy: page(() => import('./features/registration')) },
       { path: 'events/:eventId/results', lazy: page(() => import('./features/results')) },
       { path: 'events/:eventId/start-list', lazy: page(() => import('./features/start-list')) },

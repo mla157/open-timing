@@ -150,6 +150,9 @@ describe('series pages', () => {
     expect(screen.getByRole('rowheader', { name: 'Muster, Max' })).toBeTruthy();
     expect(screen.getAllByText('10,0 s (1)').length).toBeGreaterThan(0);
     expect(screen.getAllByText('DNS').length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole('link', { name: 'Öffentliche Wertung öffnen' }).getAttribute('href'),
+    ).toBe('/series/s1');
   });
 
   it('adds an event to the series', async () => {

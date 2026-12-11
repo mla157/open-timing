@@ -630,6 +630,36 @@ export interface SeriesDetail {
   ranking: SeriesRanking;
 }
 
+/** The public standings (`GET /api/public/series/:seriesId`): no owner, identity key or raw ms. */
+export interface PublicSeriesInfo {
+  id: string;
+  name: string;
+  scoring: SeriesScoring;
+  bestOf?: number;
+  minEvents: number;
+}
+
+export type PublicSeriesCell = Omit<SeriesCell, 'elapsedTruncatedMs'>;
+
+export interface PublicSeriesRow extends Omit<SeriesRow, 'key' | 'cells'> {
+  cells: PublicSeriesCell[];
+}
+
+export interface PublicSeriesGroup {
+  ageGroupName?: string;
+  rows: PublicSeriesRow[];
+}
+
+export interface PublicSeriesDetail {
+  series: PublicSeriesInfo;
+  events: SeriesEventRef[];
+  ranking: {
+    events: SeriesRanking['events'];
+    participantCount: number;
+    groups: PublicSeriesGroup[];
+  };
+}
+
 // --- demo mode (roadmap 7.1) ---------------------------------------------------------------
 
 export type DemoRole = 'administrator' | 'timekeeper';

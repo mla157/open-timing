@@ -5,12 +5,14 @@
 import { randomUUID } from 'node:crypto';
 import { buildSeriesRanking, formatElapsed, type SeriesEntry } from '@open-timing/domain';
 import { SERIES_SCORINGS, type Event, type Series, type SeriesScoring } from '@open-timing/shared';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { audit } from '../audit.js';
 import { canViewEvent } from '../auth/event-access.js';
 import { requireAction, requireAuth } from '../auth/guards.js';
+import { hasResultsAccess } from '../auth/results-access.js';
 import type { AppContext, AuthContext } from '../context.js';
 import type { Repositories } from '../db/repositories.js';
+import { abbreviateName } from '../events/results-view.js';
 import {
   badRequest,
   errorResponseSchema,
@@ -51,6 +53,73 @@ const eventRefSchema = {
     name: { type: 'string' },
     date: { type: 'string' },
     location: { type: 'string' },
+  },
+} as const;
+
+/** The public series shape: no owner, no identity key, no raw truncated times. */
+const publicSeriesSchema = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    name: { type: 'string' },
+    scoring: { type: 'string' },
+    bestOf: { type: 'integer' },
+    minEvents: { type: 'integer' },
+  },
+} as const;
+
+const publicRankingSchema = {
+  type: 'object',
+  properties: {
+    events: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          eventId: { type: 'string' },
+          eventName: { type: 'string' },
+          eventDate: { type: 'string' },
+        },
+      },
+    },
+    participantCount: { type: 'integer' },
+    groups: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          ageGroupName: { type: 'string' },
+          rows: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                firstName: { type: 'string' },
+                lastName: { type: 'string' },
+                ageGroupName: { type: 'string' },
+                rank: { type: 'integer' },
+                points: { type: 'integer' },
+                scored: { type: 'integer' },
+                cells: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      eventId: { type: 'string' },
+                      eventName: { type: 'string' },
+                      eventDate: { type: 'string' },
+                      status: { type: 'string' },
+                      rank: { type: 'integer' },
+                      elapsed: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   },
 } as const;
 
@@ -178,6 +247,75 @@ export function registerSeriesRoutes(app: FastifyInstance, ctx: AppContext): voi
                 : cell;
             }),
           })),
+        })),
+      },
+    };
+  }
+
+  /**
+   * The public standings of a series: only published events the visitor may access count, so
+   * publishing an event is what brings it into the table. Undefined when nothing is public yet
+   * — the caller answers 404 like an unknown series. Names are abbreviated when any included
+   * event abbreviates them, and identity keys and owners never leave the server.
+   */
+  async function publicSeriesDetail(request: FastifyRequest, series: Series, locale: string) {
+    const events: Event[] = [];
+    for (const eventId of await repos.seriesEvents.listEventIds(series.id)) {
+      const event = await repos.events.findById(eventId);
+      if (event !== undefined && event.resultsPublished && hasResultsAccess(request, event)) {
+        events.push(event);
+      }
+    }
+    if (events.length === 0) return undefined;
+    events.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+
+    const ranking = buildSeriesRanking(await seriesEntries(repos, events), {
+      scoring: series.scoring,
+      ...(series.bestOf !== undefined ? { bestOf: series.bestOf } : {}),
+      minEvents: series.minEvents,
+    });
+    const resolution = new Map(events.map((e) => [e.id, e.timeResolution]));
+    const abbreviate = events.some((event) => event.abbreviateNames === true);
+    return {
+      series: {
+        id: series.id,
+        name: series.name,
+        scoring: series.scoring,
+        ...(series.bestOf !== undefined ? { bestOf: series.bestOf } : {}),
+        minEvents: series.minEvents,
+      },
+      events: events.map(eventRef),
+      ranking: {
+        events: ranking.events,
+        participantCount: ranking.participantCount,
+        groups: ranking.groups.map((group) => ({
+          ...(group.ageGroupName !== undefined ? { ageGroupName: group.ageGroupName } : {}),
+          rows: group.rows.map((row) => {
+            const display = abbreviate
+              ? abbreviateName(row.firstName, row.lastName, false)
+              : { first: row.firstName, last: row.lastName };
+            return {
+              firstName: display.first,
+              lastName: display.last,
+              ...(row.ageGroupName !== undefined ? { ageGroupName: row.ageGroupName } : {}),
+              ...(row.rank !== undefined ? { rank: row.rank } : {}),
+              points: row.points,
+              scored: row.scored,
+              cells: row.cells.map((cell) => {
+                const step = resolution.get(cell.eventId);
+                return {
+                  eventId: cell.eventId,
+                  eventName: cell.eventName,
+                  eventDate: cell.eventDate,
+                  status: cell.status,
+                  ...(cell.rank !== undefined ? { rank: cell.rank } : {}),
+                  ...(cell.elapsedTruncatedMs !== undefined && step !== undefined
+                    ? { elapsed: formatElapsed(cell.elapsedTruncatedMs, step, locale) }
+                    : {}),
+                };
+              }),
+            };
+          }),
         })),
       },
     };
@@ -370,6 +508,43 @@ export function registerSeriesRoutes(app: FastifyInstance, ctx: AppContext): voi
       if (auth === null) throw forbidden();
       const locale = resolveLocale(request.query.locale, request.headers['accept-language']);
       return seriesDetail(auth, series, locale);
+    },
+  );
+
+  app.get<{ Params: { seriesId: string }; Querystring: { locale?: string } }>(
+    '/api/public/series/:seriesId',
+    {
+      schema: {
+        tags: ['public'],
+        summary:
+          'Public standings of a series. Only published events the visitor may access are included; without one the series answers 404. Names follow the privacy setting of the included events.',
+        params: seriesParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { locale: { type: 'string', maxLength: 35 } },
+        },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              series: publicSeriesSchema,
+              events: { type: 'array', items: eventRefSchema },
+              ranking: publicRankingSchema,
+            },
+          },
+          404: errorResponseSchema,
+        },
+        security: [],
+      },
+    },
+    async (request) => {
+      const series = await repos.series.findById(request.params.seriesId);
+      if (series === undefined) throw notFound('Series not found.');
+      const locale = resolveLocale(request.query.locale, request.headers['accept-language']);
+      const detail = await publicSeriesDetail(request, series, locale);
+      if (detail === undefined) throw notFound('Series not found.');
+      return detail;
     },
   );
 

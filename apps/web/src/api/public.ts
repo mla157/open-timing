@@ -4,6 +4,7 @@ import type {
   PublicEvent,
   PublicEventListItem,
   PublicResults,
+  PublicSeriesDetail,
   PublicStartList,
   RegistrationInput,
   RegistrationReceipt,
@@ -92,6 +93,16 @@ export function publicApi(client: ApiClient) {
     ) =>
       client.json<ParticipantLookup>('GET', `${base(eventId)}/lookup`, {
         query: { ...input },
+        ...(signal ? { signal } : {}),
+      }),
+
+    /**
+     * The public standings of a championship series (roadmap: public series standings). Only
+     * published events the visitor may access are included; without one it answers 404.
+     */
+    series: (seriesId: string, locale?: string, signal?: AbortSignal) =>
+      client.json<PublicSeriesDetail>('GET', `/api/public/series/${enc(seriesId)}`, {
+        ...(locale !== undefined ? { query: { locale } } : {}),
         ...(signal ? { signal } : {}),
       }),
   };

@@ -7,8 +7,9 @@ import {
   type SeriesRow,
   type SeriesScoring,
 } from '../../../api';
-import { Button } from '../../../components/Button';
+import { Button, LinkButton } from '../../../components/Button';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { CopyButton } from '../../../components/CopyButton';
 import { EmptyState } from '../../../components/EmptyState';
 import { Select } from '../../../components/Select';
 import { SkeletonRows } from '../../../components/Skeleton';
@@ -81,6 +82,21 @@ export default function SeriesDetailPage() {
               )}
             </LoadBoundary>
             <SeriesRanking detail={detail} />
+            <section className="stack" aria-label={t('admin.series.detail.publicStandings')}>
+              <h2>{t('admin.series.detail.publicStandings')}</h2>
+              <p>{t('admin.series.detail.publicHint')}</p>
+              <div className="admin-toolbar admin-toolbar--wrap">
+                <LinkButton
+                  variant="secondary"
+                  to={`/series/${encodeURIComponent(detail.series.id)}`}
+                >
+                  {t('admin.series.detail.openPublic')}
+                </LinkButton>
+                <CopyButton
+                  value={`${window.location.origin}/series/${encodeURIComponent(detail.series.id)}`}
+                />
+              </div>
+            </section>
             <section className="stack">
               <Button variant="danger" onClick={() => setDeleteAsk(true)}>
                 {t('admin.series.detail.delete')}

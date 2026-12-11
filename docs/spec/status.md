@@ -6,8 +6,8 @@ coding agents should read `AGENTS.md` at the repository root.
 ## Done and verified
 
 - All specification tasks (`tasks.md`, tasks 1 to 18) are implemented. From the repository root,
-  `typecheck`, `lint`, `format:check`, `build`, `npm test` and `npm run test:e2e` are green: 126 test
-  files, 1670 tests pass, 148 skipped (PostgreSQL cases without `TEST_POSTGRES_URL`), and 13
+  `typecheck`, `lint`, `format:check`, `build`, `npm test` and `npm run test:e2e` are green: 127 test
+  files, 1676 tests pass, 149 skipped (PostgreSQL cases without `TEST_POSTGRES_URL`), and 13
   Playwright tests in Chromium.
 - Releases: v1.0.0, v1.0.1, v1.0.2 (2026-12-09). Multi-architecture Docker images (linux/amd64 and
   linux/arm64) are published on Docker Hub for 1.0.2 with tags `latest`, `1.0` and `1.0.2`; the
@@ -64,6 +64,10 @@ coding agents should read `AGENTS.md` at the repository root.
   finishers overall or in one age group, in large type, with a fullscreen button and the device
   outdoor setting. Publishing and unpublishing now emit `results.updated`, so a signed-in
   scoreboard reloads through SSE at once; the 20-second poll remains the fallback.
+- Public series standings at `/series/:id`: the championship ranking reduced to published events
+  the visitor may access (404 until one is public), with owner and identity data stripped and
+  names abbreviated when any included event abbreviates them. The organizer series page links and
+  copies the public address.
 - The home page is a real landing page: hero with facts, feature cards, the three steps of an
   event, and a race-day infographic (start line, finish-time bars, rank chips) — in German and
   English. Signed-in visitors still see their events with direct timekeeping links first.

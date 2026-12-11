@@ -237,6 +237,86 @@ function suite(kind: DbKind, skip: boolean): void {
       ).toBe(400);
     });
 
+    it('publishes standings of the published events only (roadmap: public series standings)', async () => {
+      const { call, createEvent, addParticipant, record, createSeries, org, tt } = await setup();
+      const e1 = await createEvent('Race 1');
+      const e2 = await createEvent('Race 2');
+      const max = { firstName: 'Max', lastName: 'Muster' };
+      const erika = { firstName: 'Erika', lastName: 'Beispiel' };
+      for (const event of [e1, e2]) {
+        await addParticipant(event.id, 1, max);
+        await addParticipant(event.id, 2, erika);
+      }
+      await record(e1.id, 1, 'start', 1000);
+      await record(e1.id, 1, 'finish', 11000);
+      await record(e1.id, 2, 'start', 2000);
+      await record(e1.id, 2, 'finish', 13000);
+      await record(e2.id, 1, 'start', 1000);
+      await record(e2.id, 1, 'finish', 13000);
+      await record(e2.id, 2, 'start', 2000);
+      await record(e2.id, 2, 'finish', 12000);
+      const series = await createSeries();
+      for (const event of [e1, e2]) {
+        await call('POST', `/api/series/${series.id}/events`, org.cookie, { eventId: event.id });
+      }
+
+      const publicUrl = `/api/public/series/${series.id}`;
+      // Nothing published yet: the series does not exist for visitors.
+      expect((await call('GET', publicUrl)).status).toBe(404);
+
+      await call('POST', `/api/events/${e1.id}/results/publish`, org.cookie);
+      const first = await call('GET', `${publicUrl}?locale=en`);
+      expect(first.status).toBe(200);
+      const firstBody = first.json();
+      expect(firstBody.events).toHaveLength(1);
+      expect(firstBody.events[0]).toMatchObject({ id: e1.id, name: 'Race 1' });
+      expect(firstBody.series).toMatchObject({ id: series.id, name: 'Cup', scoring: 'sum' });
+      expect(firstBody.series.ownerId).toBeUndefined();
+      const firstRows = firstBody.ranking.groups[0].rows as Json[];
+      expect(firstRows.map((r) => [r.lastName, r.points])).toEqual([
+        ['Muster', 1],
+        ['Beispiel', 2],
+      ]);
+      expect(firstRows[0]?.key).toBeUndefined();
+      expect(first.body).not.toContain('1990-01-01');
+      expect(first.body).not.toContain('example.org');
+      expect(first.body).not.toContain('ownerId');
+
+      await call('POST', `/api/events/${e2.id}/results/publish`, org.cookie);
+      const both = await call('GET', publicUrl);
+      expect(both.json().events).toHaveLength(2);
+      expect((both.json().ranking.groups[0].rows as Json[]).map((r) => r.points)).toEqual([3, 3]);
+
+      // An event with an access password drops out of the public table until the visitor
+      // entered that event's password (its access cookie).
+      const passworded = await tt.app.inject({
+        method: 'PUT',
+        url: `/api/events/${e2.id}/access-password`,
+        headers: { cookie: org.cookie },
+        payload: { password: 'secret-pw' },
+      });
+      expect(passworded.statusCode).toBe(200);
+      const locked = await call('GET', publicUrl);
+      expect(locked.json().events.map((e: Json) => e.id)).toEqual([e1.id]);
+      const entered = await tt.app.inject({
+        method: 'POST',
+        url: `/api/public/events/${e2.id}/access`,
+        payload: { password: 'secret-pw' },
+      });
+      expect(entered.statusCode).toBe(204);
+      const accessCookie = cookieFrom(entered.headers['set-cookie']);
+      const unlocked = await call('GET', publicUrl, accessCookie);
+      expect(unlocked.json().events).toHaveLength(2);
+
+      // One included event abbreviates names: the whole public table follows it.
+      await call('PATCH', `/api/events/${e1.id}`, org.cookie, { abbreviateNames: true });
+      const abbreviated = await call('GET', publicUrl, accessCookie);
+      const rows = abbreviated.json().ranking.groups[0].rows as Json[];
+      expect(rows.map((r) => r.lastName).sort()).toEqual(['B.', 'M.']);
+      expect(abbreviated.body).not.toContain('Muster');
+      expect(abbreviated.body).not.toContain('Beispiel');
+    });
+
     it('records DNS in the table without scoring it', async () => {
       const { call, createEvent, addParticipant, record, createSeries, org } = await setup();
       const e1 = await createEvent('Race 1');
