@@ -132,7 +132,7 @@ coding agents should read `AGENTS.md` at the repository root.
    remote.
 
 Known limitations documented in `README.md` (rate-limit counters in memory by default, no rate
-limit on the public certificate endpoint, access password minimum length 4, shared client address
+limit on the public certificate endpoint, access password minimum length 8, shared client address
 behind a proxy without `TRUST_PROXY`, binary genders) remain as designed for now.
 
 ## Decisions to review (from the original build)
