@@ -88,6 +88,27 @@ describe('routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Verwaltung' })).toBeTruthy();
   });
 
+  it('hides the logout button on a demo instance (shared accounts)', async () => {
+    const api = createFakeApi({
+      'GET /api/setup/status': { body: { setupRequired: false } },
+      'GET /api/auth/me': { body: user(['administrator']) },
+      'GET /api/meta': { body: meta },
+      'GET /api/demo': {
+        body: {
+          enabled: true,
+          eventId: 'demo-event',
+          accounts: [
+            { role: 'administrator', email: 'admin@demo.open-timing.local', password: 'demo' },
+          ],
+        },
+      },
+    }).api;
+    renderApp('/', api);
+    // The demo hint proves the demo status was loaded.
+    expect(await screen.findByText('Demo-Instanz')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Abmelden' })).toBeNull();
+  });
+
   it('lets timekeepers into the timekeeping view', async () => {
     renderApp('/events/e1/timekeeping', signedIn(['timekeeper']));
     expect(await screen.findByRole('heading', { level: 1, name: 'Zeitnahme' })).toBeTruthy();

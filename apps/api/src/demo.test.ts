@@ -84,6 +84,26 @@ function suite(kind: DbKind, skip: boolean): void {
       expect(res.statusCode).toBe(200);
     });
 
+    it('refuses password changes and ending sessions on the shared demo accounts', async () => {
+      const { call, signIn } = await setup();
+      const cookie = await signIn('administrator');
+
+      const change = await call('PATCH', '/api/users/me', cookie, {
+        currentPassword: DEMO_PASSWORD,
+        newPassword: 'a brand new password',
+      });
+      expect(change.status).toBe(403);
+      expect(change.json().error).toBe('forbidden');
+
+      expect((await call('POST', '/api/users/me/sessions/logout-others', cookie)).status).toBe(403);
+      expect((await call('DELETE', '/api/users/me/sessions', cookie)).status).toBe(403);
+
+      // Changing the display name still works, and the demo password is unchanged.
+      const renamed = await call('PATCH', '/api/users/me', cookie, { displayName: 'Demo Admin' });
+      expect(renamed.status).toBe(200);
+      expect(await signIn('administrator')).toBeTruthy();
+    });
+
     it('resets everything a visitor changed, with a cooldown', async () => {
       const { tt, call, signIn } = await setup();
       const cookie = await signIn('administrator');

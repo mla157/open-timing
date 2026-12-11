@@ -26,9 +26,22 @@ const session = (overrides: Partial<{ id: string; current: boolean }> = {}) => (
   current: overrides.current ?? true,
 });
 
-function server(patch?: FakeHandler, sessions = [session()]) {
+function server(patch?: FakeHandler, sessions = [session()], demo = false) {
   let current = user;
   return createFakeApi({
+    ...(demo
+      ? {
+          'GET /api/demo': {
+            body: {
+              enabled: true,
+              eventId: 'demo-event',
+              accounts: [
+                { role: 'administrator', email: 'admin@demo.open-timing.local', password: 'demo' },
+              ],
+            },
+          },
+        }
+      : {}),
     'GET /api/setup/status': { body: { setupRequired: false } },
     'GET /api/auth/me': () => ({ body: { user: current, eventGrants: [] } }),
     'GET /api/users/me/sessions': { body: { sessions } },
@@ -115,6 +128,24 @@ describe('AccountPage (Req 10.7)', () => {
         path: '/api/users/me/sessions/logout-others',
       }),
     );
+  });
+
+  it('hides the password change and the session controls on a demo instance', async () => {
+    renderAccount(server(undefined, undefined, true));
+    expect(
+      await screen.findByText(
+        'Auf dieser Demo-Instanz ist das Passwort für alle Besucher gleich und kann nicht geändert werden.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText(/Aktuelles Passwort/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Passwort ändern' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Andere Sitzungen beenden' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Überall abmelden' })).toBeNull();
+    expect(
+      screen.getByText(
+        'Die Demo-Konten werden von allen Besuchern gemeinsam genutzt. Sitzungen können hier nicht beendet werden.',
+      ),
+    ).toBeTruthy();
   });
 
   it('has no automatically detectable accessibility violations', async () => {

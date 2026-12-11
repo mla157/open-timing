@@ -19,6 +19,7 @@ import {
   badRequest,
   conflict,
   errorResponseSchema,
+  forbidden,
   HttpError,
   notFound,
   unauthorized,
@@ -250,6 +251,12 @@ export function registerUserRoutes(app: FastifyInstance, ctx: AppContext): void 
     return request.auth;
   }
 
+  /** On a demo instance the accounts are shared by every visitor: nobody may change the shared
+   *  password or end sessions (that would lock out or kick out everyone else). */
+  function rejectInDemoMode(message: string): void {
+    if (ctx.config.demoMode) throw forbidden(message);
+  }
+
   app.patch<{
     Body: { displayName?: string; currentPassword?: string; newPassword?: string };
   }>(
@@ -259,7 +266,7 @@ export function registerUserRoutes(app: FastifyInstance, ctx: AppContext): void 
       schema: {
         tags: ['users'],
         summary:
-          'Update your own display name or password. A password change ends every other session.',
+          'Update your own display name or password. A password change ends every other session. On a demo instance, password changes are refused (shared demo accounts).',
         body: {
           type: 'object',
           additionalProperties: false,
@@ -270,13 +277,14 @@ export function registerUserRoutes(app: FastifyInstance, ctx: AppContext): void 
             newPassword: passwordSchema,
           },
         },
-        response: { 200: accountResponse, 400: errorResponseSchema },
+        response: { 200: accountResponse, 400: errorResponseSchema, 403: errorResponseSchema },
       },
     },
     async (request) => {
       const auth = ownAuth(request);
       const { displayName, currentPassword, newPassword } = request.body;
       const wantsPassword = currentPassword !== undefined || newPassword !== undefined;
+      if (wantsPassword) rejectInDemoMode('Password changes are disabled on a demo instance.');
       if (wantsPassword && (currentPassword === undefined || newPassword === undefined)) {
         throw badRequest(
           'password_change_incomplete',
@@ -374,11 +382,13 @@ export function registerUserRoutes(app: FastifyInstance, ctx: AppContext): void 
       preHandler: requireAuth,
       schema: {
         tags: ['users'],
-        summary: 'End every other session of your account',
-        response: { 204: { type: 'null' } },
+        summary:
+          'End every other session of your account. Refused on a demo instance (shared accounts).',
+        response: { 204: { type: 'null' }, 403: errorResponseSchema },
       },
     },
     async (request, reply) => {
+      rejectInDemoMode('Ending sessions is disabled on a demo instance.');
       const auth = ownAuth(request);
       await repos.sessions.deleteOthers(auth.user.id, auth.sessionId);
       await audit(ctx, {
@@ -398,11 +408,13 @@ export function registerUserRoutes(app: FastifyInstance, ctx: AppContext): void 
       preHandler: requireAuth,
       schema: {
         tags: ['users'],
-        summary: 'Log out everywhere, including this session',
-        response: { 204: { type: 'null' } },
+        summary:
+          'Log out everywhere, including this session. Refused on a demo instance (shared accounts).',
+        response: { 204: { type: 'null' }, 403: errorResponseSchema },
       },
     },
     async (request, reply) => {
+      rejectInDemoMode('Ending sessions is disabled on a demo instance.');
       const auth = ownAuth(request);
       await repos.sessions.deleteByUser(auth.user.id);
       await audit(ctx, {

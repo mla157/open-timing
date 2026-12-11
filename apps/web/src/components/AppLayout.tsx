@@ -6,6 +6,7 @@ import { ThemeSwitcher } from '../theme/ThemeSwitcher';
 import { UpdatePrompt } from '../pwa/UpdatePrompt';
 import { useApi } from '../api';
 import type { AppMeta } from '../api/types';
+import { useDemoStatus } from '../hooks/useDemoStatus';
 import { Alert } from './Alert';
 import { Button } from './Button';
 import { DemoHint } from './DemoHint';
@@ -111,6 +112,8 @@ export function AppLayout() {
   const mainRef = useRef<HTMLElement>(null);
   const firstRender = useRef(true);
   const [announcement, setAnnouncement] = useState('');
+  // Demo accounts are shared by every visitor: signing out is pointless there, so it is hidden.
+  const demoEnabled = useDemoStatus()?.enabled === true;
 
   useEffect(() => {
     if (firstRender.current) {
@@ -174,15 +177,17 @@ export function AppLayout() {
                   <VisuallyHidden>{t('layout.account')}: </VisuallyHidden>
                   <span className="app-header__user-name-text">{auth.user.displayName}</span>
                 </NavLink>
-                <Button
-                  variant="secondary"
-                  className="app-header__logout"
-                  onClick={() => {
-                    void auth.logout().then(() => navigate('/'));
-                  }}
-                >
-                  {t('layout.logout')}
-                </Button>
+                {demoEnabled ? null : (
+                  <Button
+                    variant="secondary"
+                    className="app-header__logout"
+                    onClick={() => {
+                      void auth.logout().then(() => navigate('/'));
+                    }}
+                  >
+                    {t('layout.logout')}
+                  </Button>
+                )}
               </div>
             )}
           </div>

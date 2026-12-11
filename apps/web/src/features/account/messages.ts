@@ -23,6 +23,8 @@ export const de = {
     required: 'Bitte füllen Sie dieses Feld aus.',
     tooShort: 'Das Passwort muss mindestens {min} Zeichen lang sein.',
     mismatch: 'Die beiden Passwörter stimmen nicht überein.',
+    demoHint:
+      'Auf dieser Demo-Instanz ist das Passwort für alle Besucher gleich und kann nicht geändert werden.',
   },
   sessions: {
     heading: 'Sitzungen',
@@ -37,6 +39,8 @@ export const de = {
     confirmText:
       'Alle Sitzungen, auch diese, werden beendet. Sie müssen sich danach erneut anmelden.',
     loadFailed: 'Die Sitzungen konnten nicht geladen werden.',
+    demoHint:
+      'Die Demo-Konten werden von allen Besuchern gemeinsam genutzt. Sitzungen können hier nicht beendet werden.',
   },
 };
 
@@ -63,6 +67,8 @@ export const en: Translation<typeof de> = {
     required: 'Please fill in this field.',
     tooShort: 'The password must have at least {min} characters.',
     mismatch: 'The two passwords do not match.',
+    demoHint:
+      'On this demo instance the password is the same for every visitor and cannot be changed.',
   },
   sessions: {
     heading: 'Sessions',
@@ -77,6 +83,7 @@ export const en: Translation<typeof de> = {
     confirmText:
       'Every session, including this one, is ended. You have to sign in again afterwards.',
     loadFailed: 'The sessions could not be loaded.',
+    demoHint: 'The demo accounts are shared by every visitor. Sessions cannot be ended here.',
   },
 };
 

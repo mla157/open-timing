@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { useApi, type DemoRole, type DemoStatus } from '../api';
 import { useI18n } from '../i18n';
+import { useDemoStatus } from '../hooks/useDemoStatus';
+import type { DemoRole } from '../api';
 import { Alert } from './Alert';
 import './demo-hint.css';
 
@@ -13,26 +13,9 @@ import './demo-hint.css';
  */
 export function DemoHint() {
   const { t } = useI18n();
-  const api = useApi();
   const location = useLocation();
-  const [status, setStatus] = useState<DemoStatus>();
   const onDemoPage = location.pathname === '/demo';
-
-  useEffect(() => {
-    if (onDemoPage) return undefined;
-    const controller = new AbortController();
-    api.demo.status(controller.signal).then(
-      (answer) => {
-        if (!controller.signal.aborted) setStatus(answer);
-      },
-      () => {
-        // Without the answer (offline, old server) no hint is shown.
-      },
-    );
-    return () => {
-      controller.abort();
-    };
-  }, [api, onDemoPage]);
+  const status = useDemoStatus(!onDemoPage);
 
   if (onDemoPage || status === undefined || !status.enabled) return null;
 
