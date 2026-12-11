@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.3.0](https://github.com/mla157/open-timing/compare/v1.2.0...v1.3.0) (2026-12-11)
+
+
+### Features
+
+* add a legal notice page configured with LEGAL_* variables ([9259f22](https://github.com/mla157/open-timing/commit/9259f229720235d7841f4f1912592445694fd588))
+* add participant lookup and QR codes ([ab09645](https://github.com/mla157/open-timing/commit/ab096453e984b788cafbd3b93c27b7b54876bf22))
+* finish phase 1 (BDR template, review reasons, live results, cloning, start-list preview) ([8db697e](https://github.com/mla157/open-timing/commit/8db697e5fe2f24f88aa527fb526b472e0734bf71))
+* **i18n:** add French interface language ([16e09db](https://github.com/mla157/open-timing/commit/16e09db775e20e0d5561b513ae0be660598fdd0f))
+* link the public event list from the home page ([bd4f645](https://github.com/mla157/open-timing/commit/bd4f645f79a5bab45f8f2b03c18c7758766e56b5))
+* publish series standings ([309f8b0](https://github.com/mla157/open-timing/commit/309f8b02f5f9770c3440191c8b5b99d6f91f4a65))
+* **registration:** keep the registration desk working without a connection ([3596647](https://github.com/mla157/open-timing/commit/3596647283c6e1834363a533cf6d8df1992b25f4))
+* series ranking, Excel files, certificate layouts and further roadmap work ([2a1da8e](https://github.com/mla157/open-timing/commit/2a1da8ef9404387c3474f899863ce0ed68e847e6))
+* **web:** add a light, dark or system theme setting per device ([9e3c405](https://github.com/mla157/open-timing/commit/9e3c405e48fd7d4f59b2d7be179c6a147ccd8b81))
+* **web:** add a live big-display scoreboard ([773bb7a](https://github.com/mla157/open-timing/commit/773bb7ae7d1dad512b927a1537a7a680a80c674c))
+
 ## [1.2.0](https://github.com/mla157/open-timing/compare/v1.1.0...v1.2.0) (2026-12-10)
 
 
