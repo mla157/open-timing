@@ -77,13 +77,29 @@ async function main(): Promise<void> {
     });
   };
 
-  const serverOptions = (port: number): LineServerOptions => ({ port, onLine, log });
+  const serverOptions = (port: number): LineServerOptions => ({
+    port,
+    onLine,
+    log,
+    ...(config.host !== undefined ? { host: config.host } : {}),
+    ...(config.httpSecret !== undefined ? { secret: config.httpSecret } : {}),
+  });
   const servers: LineServer[] = [];
   if (config.httpPort !== undefined) {
     servers.push(await startHttpLineServer(serverOptions(config.httpPort)));
   }
   if (config.tcpPort !== undefined) {
     servers.push(await startTcpLineServer(serverOptions(config.tcpPort)));
+  }
+  if (
+    config.host === undefined &&
+    (config.httpPort !== undefined || config.tcpPort !== undefined)
+  ) {
+    log.warn(
+      'No LISTENER_HOST set: the line servers listen on all interfaces. ' +
+        'Anyone who can reach the ports can post time lines; set LISTENER_HOST ' +
+        'to the timing network address (and LISTENER_HTTP_SECRET for HTTP).',
+    );
   }
   log.info('Timer listener started.', {
     api: config.apiUrl,
@@ -92,6 +108,8 @@ async function main(): Promise<void> {
     profile: config.profile,
     httpPort: config.httpPort,
     tcpPort: config.tcpPort,
+    host: config.host ?? 'all interfaces',
+    httpSecret: config.httpSecret !== undefined ? 'set' : 'not set',
     dryRun: config.dryRun,
   });
 

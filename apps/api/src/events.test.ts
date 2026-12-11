@@ -1068,6 +1068,56 @@ function suite(kind: DbKind, skip: boolean): void {
         expect((await call('POST', '/api/events/import', org.cookie, doc)).status).toBe(201);
       });
 
+      it('does not trust the audit attribution inside an imported event file', async () => {
+        const { createEvent, org, other, call, person, tt } = await setup();
+        const source = await createEvent();
+        const id = source['id'] as string;
+        await call('POST', `/api/events/${id}/registrations`, org.cookie, person(1));
+        await call('POST', `/api/events/${id}/start-list`, org.cookie, {
+          order: 'registration_time',
+          firstStartTime: 5000,
+        });
+        const regs = (await call('GET', `/api/events/${id}/registrations`, org.cookie)).json()
+          .registrations as Json[];
+        await tt.db.run(
+          `INSERT INTO time_records (id, event_id, registration_id, record_identifier, type, server_received_at, effective_time_ms, source, uncorrected, flagged_for_review, deleted)
+           VALUES ('tr1', ?, ?, 'rid-1', 'finish', 1, 99000, 'online', 0, 0, 0)`,
+          [id, regs[0]?.['id']],
+        );
+        // A correction creates a genuine audit entry to tamper with below.
+        await call('PATCH', `/api/events/${id}/time-records/tr1`, org.cookie, {
+          flaggedForReview: true,
+        });
+        const doc = JSON.parse(
+          (await call('GET', `/api/events/${id}/export`, org.cookie)).body,
+        ) as Json;
+        const trail = doc['timeRecords'][0]['auditTrail'] as Json[];
+        expect(trail).toHaveLength(1);
+        trail[0]!['userId'] = 'forged-admin-id';
+        trail[0]!['changedAt'] = 946684800000;
+
+        const imported = await call('POST', '/api/events/import', other.cookie, doc);
+        expect(imported.status).toBe(201);
+        const otherId = (await call('GET', '/api/auth/me', other.cookie)).json().user.id as string;
+        const copy = JSON.parse(
+          (
+            await call(
+              'GET',
+              `/api/events/${imported.json().event.id as string}/export`,
+              other.cookie,
+            )
+          ).body,
+        ) as Json;
+        const copiedTrail = copy['timeRecords'][0]['auditTrail'] as Json[];
+        expect(copiedTrail).toHaveLength(1);
+        // Stamped with the importer and the import time, not the file's claims.
+        expect(copiedTrail[0]!['userId']).toBe(otherId);
+        expect(copiedTrail[0]!['changedAt']).not.toBe(946684800000);
+        expect(copiedTrail[0]!['changedAt']).toBeGreaterThan(946684800000);
+        // The recorded previous value is carried over as history data.
+        expect(copiedTrail[0]!['previousValue']).toEqual(trail[0]!['previousValue']);
+      });
+
       it('rejects invalid event files and unauthorized imports', async () => {
         const { org, keeper, call } = await setup();
         const bad = await call('POST', '/api/events/import', org.cookie, { formatVersion: 99 });

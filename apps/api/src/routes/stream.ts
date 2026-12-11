@@ -46,6 +46,13 @@ export function registerStreamRoutes(app: FastifyInstance, ctx: AppContext): voi
         // Tells reverse proxies such as nginx not to buffer the stream.
         'X-Accel-Buffering': 'no',
         'X-Content-Type-Options': 'nosniff',
+        // The hijacked response bypasses the onSend security headers in app.ts.
+        'Content-Security-Policy': "frame-ancestors 'none'",
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'no-referrer',
+        ...(ctx.config.publicUrl.startsWith('https:')
+          ? { 'Strict-Transport-Security': 'max-age=31536000' }
+          : {}),
       });
       raw.write('retry: 3000\n: connected\n\n');
 

@@ -61,6 +61,11 @@ export interface AppConfig {
   publicUrl: string;
   /** Inactivity period after which a session expires, in ms (Req 10.3). */
   sessionTimeoutMs: number;
+  /**
+   * Absolute session lifetime in ms, measured from the login: an actively used
+   * session still ends here, so a copied token cannot be kept alive forever.
+   */
+  absoluteSessionTimeoutMs: number;
   /** Directory with the built PWA. Undefined: default location next to the API. */
   webDistDir?: string;
   trustProxy: boolean;
@@ -88,6 +93,7 @@ export const ENV_DEFAULTS = {
   LOG_LEVEL: 'info',
   PUBLIC_URL: 'http://localhost:3000',
   SESSION_TIMEOUT_MINUTES: '60',
+  SESSION_ABSOLUTE_TIMEOUT_MINUTES: '10080',
   TRUST_PROXY: 'false',
   SMTP_PORT: '587',
   SMTP_SECURE: 'false',
@@ -236,6 +242,13 @@ export function loadConfig(env: Env = process.env): AppConfig {
     1,
     60 * 24 * 365,
   );
+  const absoluteSessionMinutes = readInt(
+    env,
+    'SESSION_ABSOLUTE_TIMEOUT_MINUTES',
+    ENV_DEFAULTS.SESSION_ABSOLUTE_TIMEOUT_MINUTES,
+    1,
+    60 * 24 * 365,
+  );
 
   const smtpHost = read(env, 'SMTP_HOST');
   let smtp: SmtpConfig | undefined;
@@ -278,6 +291,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     logLevel: logLevel as LogLevel,
     publicUrl: readUrl(env, 'PUBLIC_URL', ENV_DEFAULTS.PUBLIC_URL, ['http:', 'https:']),
     sessionTimeoutMs: sessionMinutes * 60_000,
+    absoluteSessionTimeoutMs: absoluteSessionMinutes * 60_000,
     trustProxy: readBool(env, 'TRUST_PROXY', ENV_DEFAULTS.TRUST_PROXY),
     backupGenerations: readInt(env, 'BACKUP_GENERATIONS', ENV_DEFAULTS.BACKUP_GENERATIONS, 0, 100),
     ...(legal !== undefined ? { legal } : {}),

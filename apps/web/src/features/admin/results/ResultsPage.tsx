@@ -14,7 +14,7 @@ import { DownloadButton } from '../lib/download';
 import { serverProblems } from '../lib/field-errors';
 import { useNotice, type NoticeOptions } from '../lib/notice';
 
-const ACCESS_PASSWORD_MIN_LENGTH = 4;
+const ACCESS_PASSWORD_MIN_LENGTH = 8;
 const ACCESS_PASSWORD_MAX_LENGTH = 256;
 
 /**

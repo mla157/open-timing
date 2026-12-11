@@ -450,14 +450,18 @@ export function registerImportExportRoutes(app: FastifyInstance, ctx: AppContext
           };
           await r.timeRecords.insertIfAbsent(row);
           for (const a of auditTrail) {
+            // The file's attribution is not trusted: anyone can write an export by
+            // hand, so an imported entry is stamped with the importer and the
+            // import time, never with the user/time the file claims (audit forgery).
+            // Only the recorded previous value is carried over as history data.
             await r.audit.append({
               id: randomUUID(),
               entity: 'time_record',
               entityId: id,
               action: 'time_record.imported_history',
               previousValue: a.previousValue,
-              ...(a.userId !== '' ? { userId: a.userId } : {}),
-              changedAt: a.changedAt,
+              ...(request.auth?.user.id !== undefined ? { userId: request.auth.user.id } : {}),
+              changedAt: now,
             });
           }
         }

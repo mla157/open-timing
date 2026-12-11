@@ -1,0 +1,4 @@
+Contact: mailto:abuse@open-timing.de
+Expires: 2027-12-11T00:00:00.000Z
+Preferred-Languages: en, de
+Canonical: https://open-timing.de/.well-known/security.txt

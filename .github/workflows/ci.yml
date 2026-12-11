@@ -29,6 +29,8 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
+      # Production dependencies must stay free of known vulnerabilities.
+      - run: npm audit --omit=dev --audit-level=moderate
       - run: npm run lint
       - run: npm run format:check
 

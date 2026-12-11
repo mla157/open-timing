@@ -272,12 +272,28 @@ export async function resetDemoData(ctx: AppContext): Promise<void> {
   await seedDemoData(ctx);
 }
 
-/** Seeds the demo data at startup unless it is already there. */
+/**
+ * Seeds the demo data at startup unless it is already there.
+ *
+ * Safety guard: seeding a half-deleted demo database resets it wholesale, so a
+ * database that contains accounts other than the demo ones is never wiped by
+ * accident — enabling DEMO_MODE on a real instance fails fast instead of
+ * deleting its data. The sandbox database is disposable; delete it to reseed.
+ */
 export async function ensureDemoData(ctx: AppContext): Promise<void> {
   const { repos } = ctx.store;
   const admin = await repos.users.findByEmail(DEMO_ACCOUNTS[0].email);
   const event = await repos.events.findById(DEMO_EVENT_ID);
   if (admin !== undefined && event !== undefined) return;
+  const demoEmails = new Set<string>(DEMO_ACCOUNTS.map((a) => a.email));
+  const users = await repos.users.list();
+  if (users.some((u) => !demoEmails.has(u.email))) {
+    throw new Error(
+      'Refusing to start in demo mode: the database contains non-demo user accounts and ' +
+        'seeding the demo would delete them. If this is a sandbox, delete its database ' +
+        'first; never enable DEMO_MODE on an instance with real data.',
+    );
+  }
   // A half-deleted demo database is reset as a whole; the ids would collide otherwise.
   await resetDemoData(ctx);
 }

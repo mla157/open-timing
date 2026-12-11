@@ -20,6 +20,8 @@ export interface AppContext {
   registrationLimiter: AttemptLimiterLike;
   /** Failed results access password attempts per client address (Req 8.4). */
   accessLimiter: AttemptLimiterLike;
+  /** Public certificate downloads per client address; PDF generation is comparatively expensive. */
+  certificateLimiter: AttemptLimiterLike;
   log: FastifyBaseLogger;
   /** Fan-out of committed time record changes to SSE streams (Req 5.9). */
   bus: EventBus;

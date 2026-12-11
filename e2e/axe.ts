@@ -45,12 +45,50 @@ export interface AxeScanOptions {
  * The jsdom suite in apps/web can only check the DOM; here the browser applies the style
  * sheets, so axe also checks colour contrast, rendered names and target sizes.
  */
+const routedPages = new WeakSet<Page>();
+
+/**
+ * Injects axe-core as a same-origin script. The app's Content Security Policy
+ * (`script-src 'self'`) blocks the inline script `addScriptTag({content})`
+ * would insert, so the bundle is served from a routed same-origin URL instead.
+ */
+async function injectAxe(page: Page): Promise<void> {
+  if (!routedPages.has(page)) {
+    routedPages.add(page);
+    await page.route(/\/__axe__\.js$/, (route) =>
+      route.fulfill({ contentType: 'text/javascript', body: axeScript }),
+    );
+  }
+  await page.addScriptTag({ url: new URL('/__axe__.js', page.url()).href });
+}
+
+const styleByPage = new WeakMap<Page, { css: string }>();
+
+/**
+ * Adds a style sheet the same way `injectAxe` adds the script: the app's
+ * `style-src 'self'` blocks an inline `<style>` element, so the CSS is served
+ * from a routed same-origin URL instead.
+ */
+export async function addStyleTagAllowingCsp(page: Page, css: string): Promise<void> {
+  let holder = styleByPage.get(page);
+  if (holder === undefined) {
+    holder = { css };
+    styleByPage.set(page, holder);
+    const current = holder;
+    await page.route(/\/__e2e-style\.css$/, (route) =>
+      route.fulfill({ contentType: 'text/css', body: current.css }),
+    );
+  }
+  holder.css = css;
+  await page.addStyleTag({ url: new URL('/__e2e-style.css', page.url()).href });
+}
+
 export async function expectNoAxeViolations(
   page: Page,
   label: string,
   options: AxeScanOptions = {},
 ): Promise<void> {
-  await page.addScriptTag({ content: axeScript });
+  await injectAxe(page);
   const exclude = [...(options.exclude ?? [])];
   const violations = await page.evaluate(
     async ({ exclude, tags }) => {

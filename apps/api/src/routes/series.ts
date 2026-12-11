@@ -21,6 +21,11 @@ import {
   unauthorized,
 } from '../http/errors.js';
 import { resolveLocale } from '../http/locale.js';
+import {
+  PUBLIC_READ_RATE_LIMIT,
+  PUBLIC_READ_WINDOW_MS,
+  createFixedWindowRateLimit,
+} from '../http/rate-limit.js';
 
 const seriesParams = {
   type: 'object',
@@ -201,6 +206,11 @@ async function seriesEntries(
 export function registerSeriesRoutes(app: FastifyInstance, ctx: AppContext): void {
   const { repos } = ctx.store;
   const manage = requireAction('series.manage');
+  const publicReads = createFixedWindowRateLimit({
+    limit: PUBLIC_READ_RATE_LIMIT,
+    windowMs: PUBLIC_READ_WINDOW_MS,
+    now: ctx.now,
+  });
 
   async function loadManagedSeries(auth: AuthContext | null, seriesId: string): Promise<Series> {
     if (auth === null) throw unauthorized();
@@ -514,6 +524,7 @@ export function registerSeriesRoutes(app: FastifyInstance, ctx: AppContext): voi
   app.get<{ Params: { seriesId: string }; Querystring: { locale?: string } }>(
     '/api/public/series/:seriesId',
     {
+      preHandler: publicReads,
       schema: {
         tags: ['public'],
         summary:
@@ -534,6 +545,7 @@ export function registerSeriesRoutes(app: FastifyInstance, ctx: AppContext): voi
             },
           },
           404: errorResponseSchema,
+          429: errorResponseSchema,
         },
         security: [],
       },

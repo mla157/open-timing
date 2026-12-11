@@ -224,7 +224,7 @@ describe('access password (Req 8.1, 8.5, 8.6)', () => {
 
     const summary = await screen.findByRole('alert');
     expect(within(summary).getByRole('link').textContent).toBe(
-      'Passwort: Bitte geben Sie mindestens 4 Zeichen ein.',
+      'Passwort: Bitte geben Sie mindestens 8 Zeichen ein.',
     );
     const input = screen.getByLabelText('Passwort');
     expect(input.getAttribute('aria-invalid')).toBe('true');
@@ -256,18 +256,18 @@ describe('access password (Req 8.1, 8.5, 8.6)', () => {
     const user = userEvent.setup();
     const { handlers } = setup();
     handlers['PUT /api/events/e1/access-password'] = failure(400, 'validation_error', {
-      fields: [{ field: 'password', message: 'must NOT have fewer than 4 characters' }],
+      fields: [{ field: 'password', message: 'must NOT have fewer than 8 characters' }],
     });
     renderAdmin(ROUTE, handlers);
-    await user.type(await screen.findByLabelText('Passwort'), 'abcd');
+    await user.type(await screen.findByLabelText('Passwort'), 'abcd1234');
     await user.click(screen.getByRole('button', { name: 'Passwort setzen' }));
     const summary = await screen.findByRole('alert');
     expect(within(summary).getByRole('link').textContent).toBe(
-      'Passwort: Bitte geben Sie mindestens 4 Zeichen ein.',
+      'Passwort: Bitte geben Sie mindestens 8 Zeichen ein.',
     );
     expect(screen.getByLabelText('Passwort').getAttribute('aria-invalid')).toBe('true');
     // The typed text stays so that the organizer can correct it.
-    expect((screen.getByLabelText('Passwort') as HTMLInputElement).value).toBe('abcd');
+    expect((screen.getByLabelText('Passwort') as HTMLInputElement).value).toBe('abcd1234');
   });
 
   it('names the new-password field in the summary while a password is set', async () => {
@@ -285,7 +285,7 @@ describe('access password (Req 8.1, 8.5, 8.6)', () => {
     const { handlers } = setup();
     handlers['PUT /api/events/e1/access-password'] = failure(403, 'forbidden');
     renderAdmin(ROUTE, handlers);
-    await user.type(await screen.findByLabelText('Passwort'), 'abcd');
+    await user.type(await screen.findByLabelText('Passwort'), 'abcd1234');
     await user.click(screen.getByRole('button', { name: 'Passwort setzen' }));
     const summary = await screen.findByRole('alert');
     expect(summary.textContent).toContain('Sie haben keine Berechtigung für diese Aktion.');

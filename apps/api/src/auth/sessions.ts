@@ -43,6 +43,10 @@ export async function resolveSession(ctx: AppContext, token: string): Promise<Au
     await repos.sessions.delete(id);
     return null;
   }
+  if (now - session.createdAt > ctx.config.absoluteSessionTimeoutMs) {
+    await repos.sessions.delete(id);
+    return null;
+  }
   const user = await repos.users.findById(session.userId);
   if (user === undefined || !user.active) {
     await repos.sessions.delete(id);

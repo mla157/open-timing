@@ -12,6 +12,20 @@
     "packages/*",
     "apps/*"
   ],
+  "overrides": {
+    "archiver-node": {
+      "minimatch": "^11.0.12"
+    },
+    "readdir-glob": {
+      "minimatch": "^11.0.12"
+    },
+    "glob": {
+      "minimatch": "^11.0.12"
+    },
+    "workbox-build": {
+      "glob": "^14.0.9"
+    }
+  },
   "scripts": {
     "build": "npm run build -w @open-timing/shared && npm run build -w @open-timing/domain && npm run build -w @open-timing/api -w @open-timing/web",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -19,12 +33,15 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest --run",
+    "test:web": "vitest --run --project web",
+    "test:coverage:web": "vitest --run --project web --coverage",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
     "@playwright/test": "^1.65.2",
     "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
     "eslint": "^9.17.0",

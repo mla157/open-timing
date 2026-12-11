@@ -19,9 +19,11 @@ import {
   badRequest,
   conflict,
   errorResponseSchema,
+  HttpError,
   notFound,
   unauthorized,
 } from '../http/errors.js';
+import { KeyedSerializer } from '../http/serialize.js';
 import { normalizeEmail, publicUserSchema, sendResetEmail } from './auth.js';
 
 const rolesSchema = {
@@ -56,6 +58,8 @@ async function assertAdminRemains(
 export function registerUserRoutes(app: FastifyInstance, ctx: AppContext): void {
   const { repos } = ctx.store;
   const manage = requireAction('user.manage');
+  // Serializes current-password checks per user so parallel guesses cannot race the limiter.
+  const passwordChangeAttempts = new KeyedSerializer();
   const userList = { type: 'array', items: publicUserSchema } as const;
 
   app.get(
@@ -281,10 +285,33 @@ export function registerUserRoutes(app: FastifyInstance, ctx: AppContext): void 
       }
       let passwordHash: string | undefined;
       if (currentPassword !== undefined && newPassword !== undefined) {
-        if (!(await verifyPassword(auth.user.passwordHash, currentPassword))) {
-          throw badRequest('invalid_current_password', 'The current password is not correct.');
-        }
-        passwordHash = await hashPassword(newPassword);
+        // Guessing the current password must be limited and audited like login:
+        // a stolen session must not be able to brute-force its way to a change.
+        const key = `password-change:${auth.user.id}`;
+        const tooMany = (blockedUntil: number | undefined): HttpError =>
+          new HttpError(429, 'too_many_attempts', 'Too many failed attempts. Try again later.', {
+            'Retry-After': String(
+              Math.max(1, Math.ceil(((blockedUntil ?? ctx.now()) - ctx.now()) / 1000)),
+            ),
+          });
+        passwordHash = await passwordChangeAttempts.run(key, async () => {
+          const status = await ctx.loginLimiter.check(key);
+          if (status.blocked) throw tooMany(status.blockedUntil);
+          if (!(await verifyPassword(auth.user.passwordHash, currentPassword))) {
+            const after = await ctx.loginLimiter.recordFailure(key);
+            await audit(ctx, {
+              entity: 'user',
+              entityId: auth.user.id,
+              action: 'user.password.change_failed',
+              userId: auth.user.id,
+              details: { reason: 'bad_current_password', blocked: after.blocked },
+            });
+            if (after.blocked) throw tooMany(after.blockedUntil);
+            throw badRequest('invalid_current_password', 'The current password is not correct.');
+          }
+          await ctx.loginLimiter.recordSuccess(key);
+          return hashPassword(newPassword);
+        });
       }
       const name = displayName?.trim();
       await ctx.store.transaction(async (r) => {

@@ -20,12 +20,12 @@ import { appliedMigrationIds, migrate, pendingMigrations } from './db/migrations
 import { Store } from './db/repositories.js';
 import { ensureDemoData } from './demo.js';
 import { EventBus } from './events/event-bus.js';
-import { installErrorHandler } from './http/errors.js';
+import { HttpError, installErrorHandler } from './http/errors.js';
 import { createMailer, type Mailer } from './mailer.js';
 import { registerBackupRoutes } from './routes/backups.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerEventRoutes } from './routes/events.js';
-import { registerCertificateRoutes } from './routes/certificates.js';
+import { CERTIFICATE_RATE_LIMIT, registerCertificateRoutes } from './routes/certificates.js';
 import { registerDemoRoutes } from './routes/demo.js';
 import { registerImportExportRoutes } from './routes/import-export.js';
 import { registerPrivacyRoutes } from './routes/privacy.js';
@@ -54,6 +54,31 @@ export interface AppDeps {
 }
 
 const DEFAULT_SSE_HEARTBEAT_MS = 15_000;
+
+/**
+ * Content Security Policy for the same-origin PWA and API: the built app loads
+ * only its own scripts/styles (no inline script or style attributes), fetches
+ * and the SSE stream stay on this origin, and framing is denied entirely.
+ * `blob:` covers object URLs the UI creates for downloads/image previews.
+ */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "frame-src 'none'",
+].join('; ');
+
+/** Powerful features the app never uses; clipboard writing (copy buttons) stays allowed. */
+const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
 
 const API_VERSION = readApiVersion();
 
@@ -120,6 +145,7 @@ export async function buildApp(config: AppConfig, deps: AppDeps = {}): Promise<F
     resetLimiter: await makeLimiter({ maxFailures: 3 }),
     registrationLimiter: await makeLimiter({ maxFailures: REGISTRATION_RATE_LIMIT }),
     accessLimiter: await makeLimiter({}),
+    certificateLimiter: await makeLimiter({ maxFailures: CERTIFICATE_RATE_LIMIT }),
     log: app.log,
     bus: deps.bus ?? new EventBus(),
     sseHeartbeatMs: deps.sseHeartbeatMs ?? DEFAULT_SSE_HEARTBEAT_MS,
@@ -156,6 +182,7 @@ export async function buildApp(config: AppConfig, deps: AppDeps = {}): Promise<F
   app.addHook('onRequest', async (request) => {
     request.receivedAt = now();
     if (!request.url.startsWith('/api/')) return;
+    assertSameOrigin(request, config);
     const header = request.headers.authorization;
     const bearer = header?.startsWith('Bearer ') === true ? header.slice(7).trim() : undefined;
     const token = bearer ?? request.cookies[SESSION_COOKIE];
@@ -163,6 +190,13 @@ export async function buildApp(config: AppConfig, deps: AppDeps = {}): Promise<F
   });
   app.addHook('onSend', async (request, reply) => {
     void reply.header('X-Content-Type-Options', 'nosniff');
+    void reply.header('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+    void reply.header('X-Frame-Options', 'DENY');
+    void reply.header('Referrer-Policy', 'no-referrer');
+    void reply.header('Permissions-Policy', PERMISSIONS_POLICY);
+    if (config.publicUrl.startsWith('https:')) {
+      void reply.header('Strict-Transport-Security', 'max-age=31536000');
+    }
     if (request.url.startsWith('/api/')) void reply.header('Cache-Control', 'no-store');
   });
 
@@ -220,6 +254,39 @@ export async function buildApp(config: AppConfig, deps: AppDeps = {}): Promise<F
 
   registerStatic(app, config);
   return app;
+}
+
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/**
+ * Second CSRF layer next to the session cookie's `SameSite=Strict`: a mutating
+ * API request that carries an `Origin` header must come from this instance's
+ * own origin (the configured public URL, or the host/protocol the request
+ * itself arrived on — the latter covers direct access and proxies that do
+ * not rewrite the public URL). Requests without an Origin (non-browser
+ * clients, the listener) are unaffected; Fetch Metadata still stops the
+ * `cross-site` case on its own.
+ */
+function assertSameOrigin(request: import('fastify').FastifyRequest, config: AppConfig): void {
+  if (!MUTATING_METHODS.has(request.method)) return;
+  const origin = request.headers.origin;
+  if (origin !== undefined) {
+    const expected = new Set<string>();
+    try {
+      expected.add(new URL(config.publicUrl).origin);
+    } catch {
+      // loadConfig guarantees a valid PUBLIC_URL; ignore defensively.
+    }
+    const host = request.headers.host;
+    if (host !== undefined) expected.add(`${request.protocol}://${host}`);
+    if (!expected.has(origin)) {
+      throw new HttpError(403, 'invalid_origin', 'Cross-origin requests are not allowed.');
+    }
+    return;
+  }
+  if (request.headers['sec-fetch-site'] === 'cross-site') {
+    throw new HttpError(403, 'invalid_origin', 'Cross-origin requests are not allowed.');
+  }
 }
 
 /** Serves the built PWA when present, with an index.html fallback for client-side routes. */

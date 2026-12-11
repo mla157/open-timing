@@ -1,4 +1,6 @@
 /** Integration tests for the Excel (.xlsx) import and exports (roadmap 3.4). */
+import { Buffer } from 'node:buffer';
+import { deflateRawSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readExcelRows, writeExcelRows, XLSX_CONTENT_TYPE } from './excel.js';
 import {
@@ -175,6 +177,44 @@ function suite(kind: DbKind, skip: boolean): void {
       expect(imported.json<Json>().imported).toBe(1);
     });
 
+    it('rejects malformed, oversized and zip-bomb Excel files with 400', async () => {
+      const { tt, org, createEvent } = await setup();
+      const eventId = await createEvent();
+      const importFile = (file: Buffer) =>
+        tt.app.inject({
+          method: 'POST',
+          url: `/api/events/${eventId}/registrations/import`,
+          headers: { cookie: org, 'content-type': XLSX_CONTENT_TYPE },
+          payload: file,
+        });
+
+      // Not a zip at all: a client error, not a 500.
+      const malformed = await importFile(Buffer.from('this is not a workbook'));
+      expect(malformed.statusCode).toBe(400);
+      expect(malformed.json<Json>().error).toBe('invalid_xlsx');
+
+      // A single huge cell is rejected without echoing it back.
+      const hugeCell = await writeExcelRows([
+        ['first_name', 'A'.repeat(20_000), 'birth_date', 'gender', 'contact'],
+        ['Anna', 'x', '1990-01-01', 'female', 'anna@example.org'],
+      ]);
+      const oversized = await importFile(hugeCell);
+      expect(oversized.statusCode).toBe(400);
+      expect(oversized.json<Json>().error).toBe('invalid_xlsx');
+      expect(oversized.body.length).toBeLessThan(2_000);
+
+      // A zip entry that expands past the cap is rejected from its central
+      // directory, before decompression (26 MB of 'A' deflate to a few KiB).
+      const bomb = makeZipWithEntry(
+        'xl/sharedStrings.xml',
+        deflateRawSync(Buffer.alloc(26 * 1024 * 1024, 0x41)),
+        26 * 1024 * 1024,
+      );
+      const expanded = await importFile(bomb);
+      expect(expanded.statusCode).toBe(400);
+      expect(expanded.json<Json>().error).toBe('invalid_xlsx');
+    });
+
     it('exports the results as Excel', async () => {
       const { tt, org, createEvent, register } = await setup();
       const eventId = await createEvent();
@@ -234,6 +274,33 @@ function suite(kind: DbKind, skip: boolean): void {
       expect(rows[1]?.[8]).toBe('00:10.000');
     });
   });
+}
+
+/** A minimal one-entry zip (local header, central directory, end record); the entry CRC is left 0 because the size guard must reject the file before any reader touches it. */
+function makeZipWithEntry(name: string, compressed: Buffer, uncompressedSize: number): Buffer {
+  const nameBytes = Buffer.from(name, 'utf8');
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(compressed.length, 18);
+  local.writeUInt32LE(uncompressedSize, 22);
+  local.writeUInt16LE(nameBytes.length, 26);
+  const directory = Buffer.alloc(46);
+  directory.writeUInt32LE(0x02014b50, 0);
+  directory.writeUInt16LE(20, 4);
+  directory.writeUInt16LE(20, 6);
+  directory.writeUInt16LE(8, 10);
+  directory.writeUInt32LE(compressed.length, 20);
+  directory.writeUInt32LE(uncompressedSize, 24);
+  directory.writeUInt16LE(nameBytes.length, 28);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(directory.length + nameBytes.length, 12);
+  end.writeUInt32LE(local.length + nameBytes.length + compressed.length, 16);
+  return Buffer.concat([local, nameBytes, compressed, directory, nameBytes, end]);
 }
 
 suite('sqlite', false);

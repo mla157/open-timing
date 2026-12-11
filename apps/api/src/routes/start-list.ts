@@ -10,6 +10,11 @@ import { createRepositories, type RegistrationRow } from '../db/repositories.js'
 import { lockEvent } from '../events/registration-service.js';
 import { abbreviateName } from '../events/results-view.js';
 import { badRequest, errorResponseSchema, notFound } from '../http/errors.js';
+import {
+  PUBLIC_READ_RATE_LIMIT,
+  PUBLIC_READ_WINDOW_MS,
+  createFixedWindowRateLimit,
+} from '../http/rate-limit.js';
 import { eventParams } from './schemas.js';
 
 interface GenerateBody {
@@ -85,6 +90,11 @@ const publicStartListSchema = {
 
 export function registerStartListRoutes(app: FastifyInstance, ctx: AppContext): void {
   const { repos } = ctx.store;
+  const publicReads = createFixedWindowRateLimit({
+    limit: PUBLIC_READ_RATE_LIMIT,
+    windowMs: PUBLIC_READ_WINDOW_MS,
+    now: ctx.now,
+  });
 
   /**
    * The public start list: start number, (abbreviated) name, age group and start time. It never
@@ -94,6 +104,7 @@ export function registerStartListRoutes(app: FastifyInstance, ctx: AppContext): 
   app.get<{ Params: { eventId: string } }>(
     '/api/public/events/:eventId/start-list',
     {
+      preHandler: publicReads,
       schema: {
         tags: ['public'],
         summary:
@@ -104,6 +115,7 @@ export function registerStartListRoutes(app: FastifyInstance, ctx: AppContext): 
           200: publicStartListSchema,
           401: errorResponseSchema,
           404: errorResponseSchema,
+          429: errorResponseSchema,
         },
       },
     },

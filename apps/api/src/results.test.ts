@@ -6,6 +6,7 @@ import { Buffer } from 'node:buffer';
 import { PDFArray, PDFDocument, PDFContentStream, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Env } from './config.js';
+import { CERTIFICATE_RATE_LIMIT } from './routes/certificates.js';
 import {
   cookieFrom,
   createTestApp,
@@ -630,6 +631,27 @@ function suite(kind: DbKind, skip: boolean): void {
           expect(res.status).toBe(404);
           expect(res.json().error).toBe('certificate_not_available');
         }
+      });
+
+      it('rate limits downloads per client address, counting unsuccessful probes', async () => {
+        const { createEvent, publish, call, tt } = await setup();
+        const { eventId, ids } = await createEvent();
+        await publish(eventId);
+        const url = `/api/public/events/${eventId}/certificates/${ids[0]}`;
+
+        // Every request counts, also the ones that find no certificate.
+        for (let i = 0; i < CERTIFICATE_RATE_LIMIT; i++) {
+          const probe = await call('POST', `/api/public/events/${eventId}/certificates/unknown`);
+          expect(probe.status).toBe(404);
+        }
+        const blocked = await call('POST', url);
+        expect(blocked.status).toBe(429);
+        expect(blocked.json().error).toBe('too_many_requests');
+        expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+
+        // After the lockout ends, the same download works again.
+        tt.clock.advance(TEN_MINUTES + 1000);
+        expect((await call('POST', url)).status).toBe(200);
       });
 
       it('can be disabled per event (Req 9.7)', async () => {

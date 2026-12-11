@@ -25,11 +25,16 @@ import {
 import { toEventView } from '../events/service.js';
 import { XLSX_CONTENT_TYPE, writeExcelRows } from '../excel.js';
 import { HttpError, conflict, errorResponseSchema, notFound } from '../http/errors.js';
+import {
+  PUBLIC_READ_RATE_LIMIT,
+  PUBLIC_READ_WINDOW_MS,
+  createFixedWindowRateLimit,
+} from '../http/rate-limit.js';
 import { formatDocumentDate, languageOf, resolveLocale } from '../http/locale.js';
 import { RESULTS_LABELS, createResultsPdf } from '../pdf/results-pdf.js';
 import { eventParams, eventSchema } from './schemas.js';
 
-export const ACCESS_PASSWORD_MIN_LENGTH = 4;
+export const ACCESS_PASSWORD_MIN_LENGTH = 8;
 export const ACCESS_PASSWORD_MAX_LENGTH = 256;
 
 /** Whether a registration contact can receive email (same shape as the registration check). */
@@ -121,6 +126,12 @@ export function registerResultsRoutes(app: FastifyInstance, ctx: AppContext): vo
   const managed = { 200: eventResponse, 403: errorResponseSchema, 404: errorResponseSchema };
   /** Pending password attempts per client address, see `serialized`. */
   const attemptQueues = new Map<string, Promise<undefined>>();
+  /** Public reads rebuild the result lines per request; bound them per client address. */
+  const publicReads = createFixedWindowRateLimit({
+    limit: PUBLIC_READ_RATE_LIMIT,
+    windowMs: PUBLIC_READ_WINDOW_MS,
+    now: ctx.now,
+  });
 
   // --- publishing (Req 7.4, 7.5) -----------------------------------------------------------
 
@@ -452,6 +463,7 @@ export function registerResultsRoutes(app: FastifyInstance, ctx: AppContext): vo
   }>(
     '/api/public/events/:eventId/results',
     {
+      preHandler: publicReads,
       schema: {
         tags: ['public'],
         summary:
@@ -466,6 +478,7 @@ export function registerResultsRoutes(app: FastifyInstance, ctx: AppContext): vo
           200: publicResultsSchema,
           401: errorResponseSchema,
           404: errorResponseSchema,
+          429: errorResponseSchema,
         },
         security: [],
       },
@@ -525,6 +538,7 @@ export function registerResultsRoutes(app: FastifyInstance, ctx: AppContext): vo
   }>(
     '/api/public/events/:eventId/lookup',
     {
+      preHandler: publicReads,
       schema: {
         tags: ['public'],
         summary:

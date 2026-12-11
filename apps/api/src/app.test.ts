@@ -15,6 +15,7 @@ import {
 import { GENERIC_LOGIN_ERROR } from './routes/auth.js';
 import { SESSION_COOKIE } from './auth/sessions.js';
 import { buildApp } from './app.js';
+import { PUBLIC_READ_RATE_LIMIT } from './http/rate-limit.js';
 import { Store } from './db/repositories.js';
 
 function suite(kind: DbKind, skip: boolean): void {
@@ -116,6 +117,34 @@ function suite(kind: DbKind, skip: boolean): void {
         );
       });
 
+      it('sets security headers on API and page responses, HSTS only for https', async () => {
+        const http = await create();
+        const res = await http.app.inject({ method: 'GET', url: '/api/meta' });
+        expect(res.headers['x-content-type-options']).toBe('nosniff');
+        expect(res.headers['content-security-policy']).toContain("default-src 'self'");
+        expect(res.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+        expect(res.headers['x-frame-options']).toBe('DENY');
+        expect(res.headers['referrer-policy']).toBe('no-referrer');
+        expect(res.headers['permissions-policy']).toContain('camera=()');
+        expect(res.headers['strict-transport-security']).toBeUndefined();
+
+        const https = await create({ PUBLIC_URL: 'https://timing.example.org' });
+        const secure = await https.app.inject({ method: 'GET', url: '/health' });
+        expect(secure.headers['strict-transport-security']).toBe('max-age=31536000');
+      });
+
+      it('rate limits public result reads per client address', async () => {
+        const { app } = await create();
+        const url = '/api/public/events/unknown-event/results';
+        for (let i = 0; i < PUBLIC_READ_RATE_LIMIT; i++) {
+          expect((await app.inject({ method: 'GET', url })).statusCode).toBe(404);
+        }
+        const blocked = await app.inject({ method: 'GET', url });
+        expect(blocked.statusCode).toBe(429);
+        expect(blocked.json()).toMatchObject({ error: 'too_many_requests' });
+        expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+      });
+
       it('answers unknown API paths with a JSON 404', async () => {
         const { app } = await create();
         const res = await app.inject({ method: 'GET', url: '/api/nope' });
@@ -181,6 +210,64 @@ function suite(kind: DbKind, skip: boolean): void {
         for (const url of ['/api/users', '/api/auth/me', '/api/audit-log']) {
           expect((await app.inject({ method: 'GET', url })).statusCode).toBe(401);
         }
+      });
+
+      it('rejects cross-origin mutating requests (CSRF defence in depth)', async () => {
+        const tt = await create();
+        const cookie = await setupAdmin(tt);
+        const payload = {
+          name: 'Origin Probe',
+          date: '2099-01-01',
+          location: 'Town',
+          registrationDeadline: tt.clock.time + 100_000,
+        };
+        // A foreign Origin is rejected even with a valid session cookie…
+        const forged = await tt.app.inject({
+          method: 'POST',
+          url: '/api/events',
+          headers: { cookie, origin: 'https://evil.example' },
+          payload,
+        });
+        expect(forged.statusCode).toBe(403);
+        expect(forged.json()).toMatchObject({ error: 'invalid_origin' });
+        // … including at the login endpoint (login CSRF).
+        const loginForged = await tt.app.inject({
+          method: 'POST',
+          url: '/api/auth/login',
+          headers: { origin: 'https://evil.example' },
+          payload: { email: ADMIN.email, password: ADMIN.password },
+        });
+        expect(loginForged.statusCode).toBe(403);
+        // Fetch Metadata alone also stops a cross-site mutation without Origin.
+        const fetchMeta = await tt.app.inject({
+          method: 'POST',
+          url: '/api/events',
+          headers: { cookie, 'sec-fetch-site': 'cross-site' },
+          payload,
+        });
+        expect(fetchMeta.statusCode).toBe(403);
+        // The app's own origin and origin-less clients keep working.
+        const own = await tt.app.inject({
+          method: 'POST',
+          url: '/api/events',
+          headers: { cookie, origin: 'http://localhost:3000' },
+          payload,
+        });
+        expect(own.statusCode).toBe(201);
+        const noOrigin = await tt.app.inject({
+          method: 'POST',
+          url: '/api/events',
+          headers: { cookie },
+          payload: { ...payload, name: 'No Origin Event' },
+        });
+        expect(noOrigin.statusCode).toBe(201);
+        // Safe methods are not affected by the check.
+        const read = await tt.app.inject({
+          method: 'GET',
+          url: '/api/auth/me',
+          headers: { cookie, origin: 'https://evil.example' },
+        });
+        expect(read.statusCode).toBe(200);
       });
 
       it('never exposes or stores the password in plaintext (Req 10.6)', async () => {
@@ -253,6 +340,25 @@ function suite(kind: DbKind, skip: boolean): void {
         tt.clock.advance(31 * 60_000);
         expect((await call()).statusCode).toBe(401);
         tt.clock.advance(1000);
+        expect((await call()).statusCode).toBe(401);
+      });
+
+      it('ends a session at the absolute lifetime even when it stays active', async () => {
+        const tt = await create({
+          SESSION_TIMEOUT_MINUTES: '30',
+          SESSION_ABSOLUTE_TIMEOUT_MINUTES: '120',
+        });
+        const cookie = await setupAdmin(tt);
+        const call = () =>
+          tt.app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } });
+        // Keep the session busy well inside the inactivity window…
+        for (let i = 0; i < 6; i++) {
+          tt.clock.advance(20 * 60_000);
+          expect((await call()).statusCode).toBe(200);
+        }
+        // …at exactly 120 minutes it is still valid; one minute later the
+        // absolute lifetime (from login) ends it despite the activity.
+        tt.clock.advance(60_000);
         expect((await call()).statusCode).toBe(401);
       });
 
@@ -571,6 +677,41 @@ function suite(kind: DbKind, skip: boolean): void {
         // The old password no longer works; the new one does.
         expect((await login(tt, ADMIN.email, ADMIN.password)).statusCode).toBe(401);
         expect((await login(tt, ADMIN.email, 'a new long password')).statusCode).toBe(200);
+      });
+
+      it('rate limits guessing the current password and audits the failures', async () => {
+        const tt = await create();
+        const cookie = await setupAdmin(tt);
+        const attempt = (currentPassword: string) =>
+          tt.app.inject({
+            method: 'PATCH',
+            url: '/api/users/me',
+            headers: { cookie },
+            payload: { currentPassword, newPassword: 'a new long password' },
+          });
+        // Five failures are plain 400s; the sixth trips the limiter (more than
+        // 5 within the window) and every later attempt is 429 — even with the
+        // correct current password.
+        for (let i = 0; i < 5; i++) {
+          const res = await attempt('guessed wrong password');
+          expect(res.statusCode).toBe(400);
+          expect(res.json<{ error: string }>().error).toBe('invalid_current_password');
+        }
+        expect((await attempt('guessed wrong password')).statusCode).toBe(429);
+        const blocked = await attempt(ADMIN.password);
+        expect(blocked.statusCode).toBe(429);
+        expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+        // The failures are in the audit log.
+        const audit = await tt.app.inject({
+          method: 'GET',
+          url: '/api/audit-log?action=user.password.change_failed',
+          headers: { cookie },
+        });
+        expect(audit.statusCode).toBe(200);
+        expect(audit.json<{ entries: unknown[] }>().entries.length).toBeGreaterThanOrEqual(6);
+        // After the lockout window the correct password works again.
+        tt.clock.advance(11 * 60 * 1000);
+        expect((await attempt(ADMIN.password)).statusCode).toBe(200);
       });
 
       it('lists own sessions and can end the other sessions or log out everywhere', async () => {

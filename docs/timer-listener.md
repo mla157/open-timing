@@ -19,20 +19,22 @@ OPEN_TIMING_EVENT_ID=... OPEN_TIMING_EMAIL=... OPEN_TIMING_PASSWORD=... npm run 
 
 All settings are environment variables.
 
-| Variable                | Required     | Default                 | Meaning                                                           |
-| ----------------------- | ------------ | ----------------------- | ----------------------------------------------------------------- |
-| `OPEN_TIMING_API_URL`   | no           | `http://localhost:3000` | Base URL of the open-timing instance                              |
-| `OPEN_TIMING_EVENT_ID`  | yes          | –                       | Event that receives the records                                   |
-| `OPEN_TIMING_EMAIL`     | yes          | –                       | Login of a timekeeper with a grant on the event, or its organizer |
-| `OPEN_TIMING_PASSWORD`  | yes          | –                       | Password of that account                                          |
-| `LISTENER_STATION_NAME` | no           | `Timer box`             | Station name shown in the timekeeping view                        |
-| `LISTENER_PROFILE`      | no           | `time-number`           | Line shape, see below                                             |
-| `LISTENER_PATTERN`      | for `custom` | –                       | Regular expression with named groups                              |
-| `LISTENER_TYPE`         | no           | `finish`                | Record type of lines that do not carry one (`start`/`finish`)     |
-| `LISTENER_HTTP_PORT`    | no           | `8081`                  | HTTP port for posted lines; empty disables it                     |
-| `LISTENER_TCP_PORT`     | no           | `8082`                  | TCP port for streamed lines; empty disables it                    |
-| `LISTENER_BATCH_MS`     | no           | `1000`                  | How long lines are collected before they are uploaded             |
-| `LISTENER_DRY_RUN`      | no           | off                     | `1`/`true`: parse and log only, upload nothing                    |
+| Variable                | Required     | Default                 | Meaning                                                                    |
+| ----------------------- | ------------ | ----------------------- | -------------------------------------------------------------------------- |
+| `OPEN_TIMING_API_URL`   | no           | `http://localhost:3000` | Base URL of the open-timing instance                                       |
+| `OPEN_TIMING_EVENT_ID`  | yes          | –                       | Event that receives the records                                            |
+| `OPEN_TIMING_EMAIL`     | yes          | –                       | Login of a timekeeper with a grant on the event, or its organizer          |
+| `OPEN_TIMING_PASSWORD`  | yes          | –                       | Password of that account                                                   |
+| `LISTENER_STATION_NAME` | no           | `Timer box`             | Station name shown in the timekeeping view                                 |
+| `LISTENER_PROFILE`      | no           | `time-number`           | Line shape, see below                                                      |
+| `LISTENER_PATTERN`      | for `custom` | –                       | Regular expression with named groups                                       |
+| `LISTENER_TYPE`         | no           | `finish`                | Record type of lines that do not carry one (`start`/`finish`)              |
+| `LISTENER_HTTP_PORT`    | no           | `8081`                  | HTTP port for posted lines; empty disables it                              |
+| `LISTENER_TCP_PORT`     | no           | `8082`                  | TCP port for streamed lines; empty disables it                             |
+| `LISTENER_HOST`         | no           | – (all interfaces)      | Interface both servers bind to, e.g. `127.0.0.1` or the timing-LAN address |
+| `LISTENER_HTTP_SECRET`  | no           | –                       | Shared secret required in the `x-listener-secret` header for HTTP posts    |
+| `LISTENER_BATCH_MS`     | no           | `1000`                  | How long lines are collected before they are uploaded                      |
+| `LISTENER_DRY_RUN`      | no           | off                     | `1`/`true`: parse and log only, upload nothing                             |
 
 ## Line profiles
 
@@ -64,6 +66,13 @@ HTTP: `POST` the text body, one or more lines, to any path of the HTTP port, for
 curl --data-binary $'12:34:56.789 42\n' http://localhost:8081/
 ```
 
+With `LISTENER_HTTP_SECRET` set, the poster must send the secret in a header
+(a long random value; anyone who can reach the port without it gets a 401):
+
+```sh
+curl -H "x-listener-secret: …" --data-binary $'12:34:56.789 42\n' http://localhost:8081/
+```
+
 TCP: connect to the TCP port and send lines terminated by `\n` or `\r\n` (telnet negotiation
 bytes are stripped). This is the usual mode for a serial-to-TCP bridge or a reader that appears
 as a network device.
@@ -74,6 +83,12 @@ as a network device.
   are logged and lost; restart it and the hardware resend, or keep the API reachable.
 - The time of the hardware is taken as the tap time (`appliedOffsetMs` 0) and marked
   `uncorrected`, because the box clock is not measured against the server. Set the box clock.
-- The HTTP and TCP ports have no authentication or TLS. Run them on a trusted timing network or
-  behind a firewall/reverse proxy; the listener itself logs in to the API.
+- Use a dedicated timekeeper account with a grant on this one event for the listener (never an
+  administrator), and rotate its password like any other service credential.
+- The TCP port has no authentication or TLS, and the HTTP port has none either unless
+  `LISTENER_HTTP_SECRET` is set. Anyone who can reach a port can feed lines that are uploaded
+  with the configured account. Bind the ports with `LISTENER_HOST` to the timing network (or
+  `127.0.0.1`), set `LISTENER_HTTP_SECRET` for HTTP posters, and keep the ports off untrusted
+  networks (for example participant Wi-Fi) behind a firewall. The listener itself logs in to
+  the API.
 - Repeated chip reads are discarded by the event's transponder read interval (Req 17.14).

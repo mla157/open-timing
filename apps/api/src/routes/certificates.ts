@@ -6,7 +6,7 @@
  */
 import { Buffer } from 'node:buffer';
 import type { Event } from '@open-timing/shared';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { audit } from '../audit.js';
 import { loadManagedEvent } from '../auth/event-access.js';
 import { requireAction } from '../auth/guards.js';
@@ -26,6 +26,12 @@ import {
   sniffImage,
 } from '../pdf/certificate-pdf.js';
 import { eventParams } from './schemas.js';
+
+/**
+ * Public certificate downloads allowed per client address and 10 minutes. More are answered with
+ * 429 for 10 minutes. Generating a PDF is comparatively expensive, and this endpoint is public.
+ */
+export const CERTIFICATE_RATE_LIMIT = 20;
 
 const localeQuery = { type: 'string', maxLength: 35 } as const;
 
@@ -54,6 +60,23 @@ function lookupQr(
 export function registerCertificateRoutes(app: FastifyInstance, ctx: AppContext): void {
   const { repos } = ctx.store;
   const manage = requireAction('results.manage');
+
+  /** Counts every download request, successful or not, so probing cannot be used to bypass it. */
+  const limitCertificateRequests = async (request: FastifyRequest): Promise<void> => {
+    const key = `certificate:${request.ip}`;
+    const status = await ctx.certificateLimiter.check(key);
+    const after = status.blocked ? status : await ctx.certificateLimiter.recordFailure(key);
+    if (!after.blocked) return;
+    const seconds = Math.max(1, Math.ceil(((after.blockedUntil ?? ctx.now()) - ctx.now()) / 1000));
+    throw new HttpError(
+      429,
+      'too_many_requests',
+      'Too many certificate requests. Try again later.',
+      {
+        'Retry-After': String(seconds),
+      },
+    );
+  };
 
   app.addContentTypeParser(
     ['image/png', 'image/jpeg'],
@@ -312,10 +335,11 @@ export function registerCertificateRoutes(app: FastifyInstance, ctx: AppContext)
   }>(
     '/api/public/events/:eventId/certificates/:registrationId',
     {
+      preValidation: limitCertificateRequests,
       schema: {
         tags: ['public'],
         summary:
-          'Certificate PDF of one participant. Only for published results, with access if a password is set, certificates enabled and a valid ranked result.',
+          'Certificate PDF of one participant. Only for published results, with access if a password is set, certificates enabled and a valid ranked result. Rate limited per client address.',
         params: {
           type: 'object',
           properties: { eventId: { type: 'string' }, registrationId: { type: 'string' } },
@@ -325,7 +349,7 @@ export function registerCertificateRoutes(app: FastifyInstance, ctx: AppContext)
           additionalProperties: false,
           properties: { locale: localeQuery },
         },
-        response: { 401: errorResponseSchema, 404: errorResponseSchema },
+        response: { 401: errorResponseSchema, 404: errorResponseSchema, 429: errorResponseSchema },
         security: [],
       },
     },

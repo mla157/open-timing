@@ -21,6 +21,7 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-false}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SESSION_TIMEOUT_MINUTES: ${SESSION_TIMEOUT_MINUTES:-60}
+      SESSION_ABSOLUTE_TIMEOUT_MINUTES: ${SESSION_ABSOLUTE_TIMEOUT_MINUTES:-10080}
       # Demo sandbox: seeds sample data and lets visitors reset it. Never with real data.
       DEMO_MODE: ${DEMO_MODE:-false}
       # Pre-migration backups kept in /data/backups; 0 turns them off.
@@ -64,13 +65,15 @@ services:
   # Optional PostgreSQL. Started only with `--profile postgres`. To use it, also set in `.env`:
   #   DATABASE_URL=postgresql://open-timing:<password>@postgres:5432/open-timing
   # with the same user, password and database as the POSTGRES_* values below.
+  # POSTGRES_PASSWORD has no default on purpose: without it the postgres image
+  # refuses to initialise instead of silently using a known password.
   postgres:
     profiles: ['postgres']
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-open-timing}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: ${POSTGRES_DB:-open-timing}
     volumes:
       - postgres-data:/var/lib/postgresql/data

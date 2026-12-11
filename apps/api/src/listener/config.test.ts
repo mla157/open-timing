@@ -22,6 +22,23 @@ describe('timer listener configuration (roadmap 5.1)', () => {
       dryRun: false,
       stationName: 'Timer box',
     });
+    expect(result.config.host).toBeUndefined();
+    expect(result.config.httpSecret).toBeUndefined();
+  });
+
+  it('reads the bind host and the HTTP secret, and rejects an invalid host', () => {
+    const result = readConfig({
+      ...REQUIRED,
+      LISTENER_HOST: '192.168.10.5',
+      LISTENER_HTTP_SECRET: 'a-long-random-secret',
+    });
+    if (!result.ok) throw new Error(result.errors.join('; '));
+    expect(result.config.host).toBe('192.168.10.5');
+    expect(result.config.httpSecret).toBe('a-long-random-secret');
+
+    const bad = readConfig({ ...REQUIRED, LISTENER_HOST: 'bad host/name' });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.errors.join('\n')).toContain('LISTENER_HOST');
   });
 
   it('collects every missing or invalid entry', () => {

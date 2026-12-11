@@ -57,6 +57,40 @@ describe('timer listener line handling (roadmap 5.1)', () => {
     }
   });
 
+  it('requires the shared secret for HTTP posts when one is configured', async () => {
+    const lines: string[] = [];
+    const server = await startHttpLineServer({
+      port: 0,
+      host: '127.0.0.1',
+      secret: 'a-long-random-secret',
+      onLine: (line) => lines.push(line),
+      log: silent,
+    });
+    try {
+      const url = `http://127.0.0.1:${String(server.port)}/`;
+      const noHeader = await fetch(url, { method: 'POST', body: '12:00:01 1\n' });
+      expect(noHeader.status).toBe(401);
+      const wrong = await fetch(url, {
+        method: 'POST',
+        body: '12:00:01 1\n',
+        headers: { 'x-listener-secret': 'wrong-secret' },
+      });
+      expect(wrong.status).toBe(401);
+      expect(lines).toEqual([]);
+      const okResponse = await fetch(url, {
+        method: 'POST',
+        body: '12:00:01 1\n',
+        headers: { 'x-listener-secret': 'a-long-random-secret' },
+      });
+      expect(okResponse.status).toBe(202);
+      expect(lines).toEqual(['12:00:01 1']);
+      // The banner stays reachable for health checks; it ingests nothing.
+      expect((await fetch(url)).status).toBe(200);
+    } finally {
+      await server.close();
+    }
+  });
+
   it('receives lines streamed over TCP', async () => {
     const lines: string[] = [];
     let arrived: (lines: string[]) => void = () => {};

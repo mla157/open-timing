@@ -242,6 +242,11 @@ function isRealIsoDate(value: string): boolean {
 
 const INTEGER = /^-?\d+$/;
 
+/** Shortens a file-supplied value for an error message, so a huge header/cell cannot echo back unbounded. */
+function excerpt(value: string): string {
+  return value.length > 80 ? `${value.slice(0, 77)}...` : value;
+}
+
 /**
  * Parses a Registration CSV (Req 15.1, 15.3). Invalid encoding, an unknown or
  * duplicate header, or a missing required header rejects the whole file.
@@ -270,34 +275,42 @@ export function parseRegistrationCsv(
       if (!known.has(name)) {
         return {
           ok: false,
-          error: `Unknown column header "${name}". Allowed: ${REGISTRATION_CSV_COLUMNS.join(', ')}`,
+          error: `Unknown column header "${excerpt(name)}". Allowed: ${REGISTRATION_CSV_COLUMNS.join(', ')}`,
         };
       }
       const column = name as RegistrationCsvColumn;
-      if (index.has(column)) return { ok: false, error: `Duplicate column header "${name}"` };
+      if (index.has(column))
+        return { ok: false, error: `Duplicate column header "${excerpt(name)}"` };
       index.set(column, i);
     }
   } else {
     const byHeader = new Map<string, RegistrationCsvColumn>();
     for (const [target, source] of Object.entries(options.mapping)) {
       if (!known.has(target)) {
-        return { ok: false, error: `Unknown registration column "${target}" in the mapping` };
+        return {
+          ok: false,
+          error: `Unknown registration column "${excerpt(target)}" in the mapping`,
+        };
       }
       if (typeof source !== 'string' || source === '') {
-        return { ok: false, error: `The mapping of "${target}" names no file column` };
+        return { ok: false, error: `The mapping of "${excerpt(target)}" names no file column` };
       }
       if (byHeader.has(source)) {
-        return { ok: false, error: `The file column "${source}" is mapped twice` };
+        return { ok: false, error: `The file column "${excerpt(source)}" is mapped twice` };
       }
       if (!header.fields.includes(source)) {
-        return { ok: false, error: `The mapped file column "${source}" is not in the file` };
+        return {
+          ok: false,
+          error: `The mapped file column "${excerpt(source)}" is not in the file`,
+        };
       }
       byHeader.set(source, target as RegistrationCsvColumn);
     }
     for (const [i, name] of header.fields.entries()) {
       const column = byHeader.get(name);
       if (column === undefined) continue;
-      if (index.has(column)) return { ok: false, error: `Duplicate column header "${name}"` };
+      if (index.has(column))
+        return { ok: false, error: `Duplicate column header "${excerpt(name)}"` };
       index.set(column, i);
     }
   }
@@ -388,6 +401,19 @@ function quote(value: string): string {
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
+/**
+ * Keeps a spreadsheet from evaluating a text cell as a formula (CSV injection):
+ * a value whose first non-whitespace character is `=`, `+`, `-` or `@` gets a
+ * leading apostrophe, which Excel/Sheets/LibreOffice treat as a text marker.
+ * Names and contacts are free text (self-registration), so the exported CSV
+ * must never hand them to a spreadsheet as a formula. The printed form is
+ * therefore not a perfect round trip for such values: the parser reads the
+ * apostrophe back as part of the value.
+ */
+export function neutralizeCsvFormula(value: string): string {
+  return /^\s*[=+\-@]/.test(value) ? `'${value}` : value;
+}
+
 /** Writes registrations in the documented column specification (Req 15.2). */
 export function printRegistrationCsv(rows: readonly RegistrationCsvRow[]): string {
   const lines = [REGISTRATION_CSV_COLUMNS.join(',')];
@@ -403,7 +429,16 @@ export function printRegistrationCsv(rows: readonly RegistrationCsvRow[]): strin
       transponder_code: r.transponderCode ?? '',
       participation_status: r.participationStatus,
     };
-    lines.push(REGISTRATION_CSV_COLUMNS.map((c) => quote(values[c])).join(','));
+    lines.push(
+      REGISTRATION_CSV_COLUMNS.map((c) =>
+        // Numbers printed from a JS number cannot start a formula; every text
+        // column is neutralised so a free-text value never reaches a spreadsheet
+        // as one.
+        quote(
+          c === 'start_number' || c === 'start_time' ? values[c] : neutralizeCsvFormula(values[c]),
+        ),
+      ).join(','),
+    );
   }
   return lines.join('\r\n') + '\r\n';
 }
@@ -461,11 +496,12 @@ export function parseUserCsv(input: string | Uint8Array): UserCsvParseResult {
     if (!known.has(name)) {
       return {
         ok: false,
-        error: `Unknown column header "${name}". Allowed: ${USER_CSV_COLUMNS.join(', ')}`,
+        error: `Unknown column header "${excerpt(name)}". Allowed: ${USER_CSV_COLUMNS.join(', ')}`,
       };
     }
     const column = name as UserCsvColumn;
-    if (index.has(column)) return { ok: false, error: `Duplicate column header "${name}"` };
+    if (index.has(column))
+      return { ok: false, error: `Duplicate column header "${excerpt(name)}"` };
     index.set(column, i);
   }
   const missing = USER_CSV_COLUMNS.filter((column) => !index.has(column));
@@ -507,7 +543,7 @@ export function parseUserCsv(input: string | Uint8Array): UserCsvParseResult {
     if (roles.length === 0) fail('roles', 'At least one role is required');
     for (const role of roles) {
       if (!(ROLES as readonly string[]).includes(role)) {
-        fail('roles', `Unknown role "${role}". Allowed: ${ROLES.join(', ')}`);
+        fail('roles', `Unknown role "${excerpt(role)}". Allowed: ${ROLES.join(', ')}`);
       }
     }
 

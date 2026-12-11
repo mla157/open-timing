@@ -25,6 +25,18 @@ export interface ListenerConfig {
   readonly httpPort?: number;
   /** TCP port for telnet-style lines; undefined disables it. */
   readonly tcpPort?: number;
+  /**
+   * Interface the line servers bind to; undefined listens on all interfaces.
+   * Set it (for example `127.0.0.1` or the timing-LAN address) whenever the
+   * ports must not be reachable from elsewhere.
+   */
+  readonly host?: string;
+  /**
+   * Shared secret the HTTP server requires in the `x-listener-secret` header
+   * for posted lines; undefined accepts any poster. The TCP server cannot
+   * authenticate — restrict it by host/firewall.
+   */
+  readonly httpSecret?: string;
   /** How long lines are collected before they are uploaded. */
   readonly batchMs: number;
   /** Parse and log only, upload nothing. */
@@ -79,6 +91,14 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>): C
     errors.push('Enable at least one of LISTENER_HTTP_PORT and LISTENER_TCP_PORT.');
   }
 
+  const hostRaw = env['LISTENER_HOST']?.trim() ?? '';
+  const host = hostRaw === '' ? undefined : hostRaw;
+  if (host !== undefined && !/^[A-Za-z0-9._-]+$/.test(host)) {
+    errors.push('LISTENER_HOST must be an IP address or host name.');
+  }
+  const secretRaw = env['LISTENER_HTTP_SECRET']?.trim() ?? '';
+  const httpSecret = secretRaw === '' ? undefined : secretRaw;
+
   const batchMsRaw = env['LISTENER_BATCH_MS']?.trim() || '1000';
   const batchMs = Number(batchMsRaw);
   if (!Number.isInteger(batchMs) || batchMs < 0) {
@@ -101,6 +121,8 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>): C
       recordType,
       ...(httpPort !== undefined ? { httpPort } : {}),
       ...(tcpPort !== undefined ? { tcpPort } : {}),
+      ...(host !== undefined ? { host } : {}),
+      ...(httpSecret !== undefined ? { httpSecret } : {}),
       batchMs,
       dryRun: env['LISTENER_DRY_RUN'] === '1' || env['LISTENER_DRY_RUN'] === 'true',
     },

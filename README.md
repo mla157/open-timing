@@ -71,7 +71,7 @@ every server start - do not store anything you care about.
   placings or the best N), with public standings that include only published events.
 - **Certificates.** Certificate (Urkunde) PDFs for single participants or all of them, with an
   optional background image. Certificates and printable start-number cards carry a QR code to the
-  participant lookup.
+  participant lookup. Public downloads are rate limited per client address.
 - **Users and roles.** Administrator, Organizer and Timekeeper, with per-event grants for
   timekeepers, login lockout after repeated failures, password reset by email, an account page to
   change your own name and password and to manage your sessions, and an audit log of
@@ -193,15 +193,13 @@ page header overrides this choice. A new language is one new file in
 
 This is an early version. Be aware of these points:
 
-- The public certificate endpoint (`POST /api/public/events/{eventId}/certificates/{registrationId}`)
-  has no rate limit.
-- The minimum length of the results access password is 4 characters. Passwords of user accounts
+- The minimum length of the results access password is 8 characters. Passwords of user accounts
   need at least 10.
 - The results access cookie lives until the browser session ends. The server has no expiry for
   it. It becomes invalid when the access password of the event changes or is removed.
 - Behind a reverse proxy without `TRUST_PROXY=true`, all visitors share one IP address, so the
-  lockout of the results access password and the registration rate limit apply to everyone
-  together. See [docs/reverse-proxy.md](docs/reverse-proxy.md).
+  lockout of the results access password, the registration rate limit and the certificate
+  download limit apply to everyone together. See [docs/reverse-proxy.md](docs/reverse-proxy.md).
 - The Docker image and the PostgreSQL support have not been run on the development machine
   (Docker is not installed there). They are verified in CI only, so treat the first deployment
   with care and keep backups.

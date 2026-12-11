@@ -19,6 +19,9 @@ Every protected endpoint uses the same session as the web app:
 - Roles: `administrator`, `organizer`, `timekeeper`. A timekeeper additionally needs a grant for
   the event (`event_grants`), which an administrator or the event owner hands out in the app.
 - `GET /api/auth/me` says who the session belongs to.
+- Mutating requests from a browser must come from the instance's own origin: a request whose
+  `Origin` header is a foreign origin is answered 403 (`invalid_origin`). Non-browser clients
+  send no `Origin` and are unaffected.
 
 Never store a club's administrator password in a script. Create a dedicated account with the
 smallest role that works (a timekeeper with a grant for one event, for example).

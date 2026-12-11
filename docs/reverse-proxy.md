@@ -81,10 +81,12 @@ limit (nginx allows 1 MiB), raise it for the paths you use.
 ## Headers
 
 Besides `X-Forwarded-For`, forward `Host` and `X-Forwarded-Proto`. The application sets
-`X-Content-Type-Options: nosniff` on every response and `Cache-Control: no-store` on API
-responses. It does not set `Strict-Transport-Security` or a content security policy. Add them
-in the proxy if you want them, for example `Strict-Transport-Security: max-age=31536000` once
-you are sure the site works over HTTPS only.
+`X-Content-Type-Options: nosniff`, a same-origin `Content-Security-Policy` (with
+`frame-ancestors 'none'`), `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and a
+`Permissions-Policy` disabling camera/microphone/geolocation on every response, plus
+`Cache-Control: no-store` on API responses. When `PUBLIC_URL` starts with `https:` it also
+sets `Strict-Transport-Security: max-age=31536000`. You can tighten or extend these in the
+proxy, but never loosen the CSP framing rules for the timekeeping UI.
 
 ## Caddy
 

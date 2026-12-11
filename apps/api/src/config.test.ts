@@ -19,6 +19,7 @@ describe('loadConfig', () => {
     expect(config.port).toBe(3000);
     expect(config.logLevel).toBe('info');
     expect(config.sessionTimeoutMs).toBe(60 * 60_000);
+    expect(config.absoluteSessionTimeoutMs).toBe(10080 * 60_000);
     expect(config.trustProxy).toBe(false);
     expect(config.smtp).toBeUndefined();
     expect(config.backupGenerations).toBe(5);
@@ -116,6 +117,8 @@ describe('loadConfig', () => {
     ['DATABASE_URL', { DATABASE_URL: 'sqlite:' }],
     ['SESSION_TIMEOUT_MINUTES', { SESSION_TIMEOUT_MINUTES: '0' }],
     ['SESSION_TIMEOUT_MINUTES', { SESSION_TIMEOUT_MINUTES: '-5' }],
+    ['SESSION_ABSOLUTE_TIMEOUT_MINUTES', { SESSION_ABSOLUTE_TIMEOUT_MINUTES: '0' }],
+    ['SESSION_ABSOLUTE_TIMEOUT_MINUTES', { SESSION_ABSOLUTE_TIMEOUT_MINUTES: '1.5' }],
     ['PUBLIC_URL', { PUBLIC_URL: 'not a url' }],
     ['PUBLIC_URL', { PUBLIC_URL: 'ftp://x.example.org' }],
     ['TRUST_PROXY', { TRUST_PROXY: 'maybe' }],

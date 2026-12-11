@@ -5,6 +5,7 @@
  * Both only turn bytes into trimmed lines and hand them to `onLine`; parsing and uploading
  * happen elsewhere. A line is dropped (and logged) when it is longer than the limit.
  */
+import { timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import net from 'node:net';
 import type { ListenerLogger } from './log.js';
@@ -12,8 +13,21 @@ import type { ListenerLogger } from './log.js';
 export interface LineServerOptions {
   readonly port: number;
   readonly host?: string;
+  /**
+   * Shared secret for the HTTP server: when set, a POST needs a matching
+   * `x-listener-secret` header. The TCP server has no authentication.
+   */
+  readonly secret?: string;
   readonly onLine: (line: string) => void;
   readonly log: ListenerLogger;
+}
+
+/** Constant-time secret comparison (lengths are not secret). */
+function secretMatches(provided: string | undefined, expected: string): boolean {
+  if (provided === undefined) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 export interface LineServer {
@@ -67,6 +81,15 @@ export function startHttpLineServer(options: LineServerOptions): Promise<LineSer
       response.writeHead(405, { allow: 'GET, POST' });
       response.end();
       return;
+    }
+    if (options.secret !== undefined) {
+      const header = request.headers['x-listener-secret'];
+      const provided = Array.isArray(header) ? header[0] : header;
+      if (!secretMatches(provided, options.secret)) {
+        response.writeHead(401);
+        response.end();
+        return;
+      }
     }
     let body = '';
     let size = 0;

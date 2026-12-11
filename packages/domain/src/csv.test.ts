@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import { GENDERS, PARTICIPATION_STATUSES } from '@open-timing/shared';
 import {
   REGISTRATION_CSV_COLUMNS,
+  neutralizeCsvFormula,
   parseRegistrationCsv,
   parseUserCsv,
   printRegistrationCsv,
@@ -77,6 +78,33 @@ describe('Registration CSV', () => {
     expect(csv).toContain('"line1\nline2"');
   });
 
+  it('neutralises spreadsheet formulas in free-text cells (CSV injection)', () => {
+    const csv = printRegistrationCsv([
+      {
+        ...sample,
+        firstName: "=2+5+cmd|' /C calc'!A0",
+        lastName: '@SUM(A1:A2)',
+        contact: '=HYPERLINK("http://evil.example","click")',
+        transponderCode: '-2+3',
+      },
+      { ...sample, firstName: ' +2+3', lastName: '\t=2+3', contact: 'normal@example.org' },
+      { ...sample, firstName: '-Anna', lastName: 'Normal' },
+    ]);
+    const lines = csv.split('\r\n').slice(1, -1);
+    // No cell starts a formula: every guarded value carries the ' text marker.
+    for (const line of lines) expect(line.startsWith('=') || line.startsWith('+')).toBe(false);
+    expect(csv).toContain("'=2+5+cmd|");
+    expect(csv).toContain("'@SUM(A1:A2)");
+    expect(csv).toContain('"\'=HYPERLINK(""http://evil.example"",""click"")"');
+    expect(csv).toContain("'-2+3");
+    expect(csv).toContain("' +2+3");
+    expect(csv).toContain("'\t=2+3");
+    expect(csv).toContain("'-Anna");
+    expect(neutralizeCsvFormula('Ada')).toBe('Ada');
+    expect(neutralizeCsvFormula('')).toBe('');
+    expect(neutralizeCsvFormula('a=b')).toBe('a=b');
+  });
+
   it('parses columns in any order, with BOM, LF endings and optional columns missing', () => {
     const text = '\uFEFFgender,contact,birth_date,last_name,first_name\nfemale,x,2000-02-29,L,F\n';
     const res = parseRegistrationCsv(Buffer.from(text, 'utf-8'));
@@ -124,6 +152,23 @@ describe('Registration CSV', () => {
     ],
   ])('rejects %s', (_name, text) => {
     expect(parseRegistrationCsv(text).ok).toBe(false);
+  });
+
+  it('truncates huge file-supplied values in error messages', () => {
+    const header = `${'A'.repeat(500)},last_name,birth_date,gender,contact\n`;
+    const res = parseRegistrationCsv(`${header}B,C,2000-01-01,male,c\n`);
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.length).toBeLessThan(300);
+      expect(res.error).not.toContain('A'.repeat(200));
+      expect(res.error).toContain('...');
+    }
+    const userRes = parseUserCsv(`email,display_name,roles\na@example.org,A,${'x'.repeat(500)}\n`);
+    expect(userRes.ok).toBe(true);
+    if (userRes.ok) {
+      expect(userRes.errors[0]?.message.length ?? 0).toBeLessThan(200);
+      expect(userRes.errors[0]?.message).toContain('...');
+    }
   });
 
   it('rejects invalid UTF-8 bytes', () => {
@@ -219,7 +264,18 @@ describe('Feature: open-timing, Property 14: Registration CSV round-trip', () =>
         expect(parsed.ok).toBe(true);
         if (!parsed.ok) return;
         expect(parsed.errors).toEqual([]);
-        expect(parsed.rows).toEqual(rows);
+        // Formula-leading text is printed with a ' prefix (CSV injection guard),
+        // so the parsed rows carry it; everything else round-trips unchanged.
+        const guarded = rows.map((r) => ({
+          ...r,
+          firstName: neutralizeCsvFormula(r.firstName),
+          lastName: neutralizeCsvFormula(r.lastName),
+          contact: neutralizeCsvFormula(r.contact),
+          ...(r.transponderCode !== undefined
+            ? { transponderCode: neutralizeCsvFormula(r.transponderCode) }
+            : {}),
+        }));
+        expect(parsed.rows).toEqual(guarded);
         expect(printRegistrationCsv(parsed.rows)).toBe(csv);
       }),
       { numRuns: 200 },

@@ -12,7 +12,8 @@ Whitespace around a value is removed, and an empty value counts as not set.
 
 With Docker Compose, put the variables in a `.env` file next to `docker-compose.yml` (start from
 `.env.example`). The compose file passes these variables on to the container: `PUBLIC_URL`,
-`TRUST_PROXY`, `LOG_LEVEL`, `SESSION_TIMEOUT_MINUTES`, `DEMO_MODE`, `BACKUP_GENERATIONS`,
+`TRUST_PROXY`, `LOG_LEVEL`, `SESSION_TIMEOUT_MINUTES`, `SESSION_ABSOLUTE_TIMEOUT_MINUTES`,
+`DEMO_MODE`, `BACKUP_GENERATIONS`,
 `RATE_LIMIT_STORE`, `DATABASE_URL`, the `SMTP_*` variables and the `LEGAL_*` variables.
 Compose also reads a few variables for itself and does not pass them on: `OPEN_TIMING_PORT`
 (host port), `OPEN_TIMING_IMAGE` and the `POSTGRES_*` values of the optional PostgreSQL service.
@@ -24,15 +25,16 @@ image another way (`docker run -e ...`), you can set any variable below.
 
 ## Server
 
-| Variable                  | Type                     | Default                 | Meaning                                                                                                                                                                                                                                                                     |
-| ------------------------- | ------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HOST`                    | string                   | `0.0.0.0`               | Network address the server binds to. Use `127.0.0.1` to accept only local connections, for example behind a reverse proxy on the same machine.                                                                                                                              |
-| `PORT`                    | integer, 0 to 65535      | `3000`                  | TCP port the server listens on.                                                                                                                                                                                                                                             |
-| `PUBLIC_URL`              | URL, `http:` or `https:` | `http://localhost:3000` | The address users open in the browser. It is used for the links in emails (password reset). When it starts with `https:`, the session and results access cookies get the `Secure` flag. Trailing slashes are removed. Set it to your real `https://` address in production. |
-| `TRUST_PROXY`             | boolean                  | `false`                 | Set to `true` when a reverse proxy is in front of the server, so the client address is read from `X-Forwarded-For`. See [reverse-proxy.md](reverse-proxy.md) before you set it.                                                                                             |
-| `SESSION_TIMEOUT_MINUTES` | integer, 1 to 525600     | `60`                    | Inactivity period after which a login session expires, in minutes.                                                                                                                                                                                                          |
-| `LOG_LEVEL`               | string                   | `info`                  | One of `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`. Case does not matter.                                                                                                                                                                                  |
-| `WEB_DIST_DIR`            | path                     | not set                 | Directory with the built web app. When not set, the server uses `apps/web/dist` next to the API. If the directory does not exist, the server runs as an API only.                                                                                                           |
+| Variable                           | Type                     | Default                 | Meaning                                                                                                                                                                                                                                                                     |
+| ---------------------------------- | ------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HOST`                             | string                   | `0.0.0.0`               | Network address the server binds to. Use `127.0.0.1` to accept only local connections, for example behind a reverse proxy on the same machine.                                                                                                                              |
+| `PORT`                             | integer, 0 to 65535      | `3000`                  | TCP port the server listens on.                                                                                                                                                                                                                                             |
+| `PUBLIC_URL`                       | URL, `http:` or `https:` | `http://localhost:3000` | The address users open in the browser. It is used for the links in emails (password reset). When it starts with `https:`, the session and results access cookies get the `Secure` flag. Trailing slashes are removed. Set it to your real `https://` address in production. |
+| `TRUST_PROXY`                      | boolean                  | `false`                 | Set to `true` when a reverse proxy is in front of the server, so the client address is read from `X-Forwarded-For`. See [reverse-proxy.md](reverse-proxy.md) before you set it.                                                                                             |
+| `SESSION_TIMEOUT_MINUTES`          | integer, 1 to 525600     | `60`                    | Inactivity period after which a login session expires, in minutes.                                                                                                                                                                                                          |
+| `SESSION_ABSOLUTE_TIMEOUT_MINUTES` | integer, 1 to 525600     | `10080` (7 days)        | Absolute session lifetime from the login, in minutes. An actively used session also ends here, so a copied token cannot be kept alive indefinitely.                                                                                                                         |
+| `LOG_LEVEL`                        | string                   | `info`                  | One of `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`. Case does not matter.                                                                                                                                                                                  |
+| `WEB_DIST_DIR`                     | path                     | not set                 | Directory with the built web app. When not set, the server uses `apps/web/dist` next to the API. If the directory does not exist, the server runs as an API only.                                                                                                           |
 
 Boolean values accept `true`, `1`, `yes`, `false`, `0` and `no`, in any letter case.
 
@@ -57,7 +59,8 @@ The database schema is migrated automatically on start. See
 
 Email is used for password reset links and for registration confirmations of events that enable
 them. When `SMTP_HOST` is not set, no email is sent, and the server writes the text of the email
-to its log instead.
+to its log instead — those log lines contain working password-reset links, so treat the log as
+credential-equivalent and protect access to it (or configure SMTP).
 
 | Variable        | Type                | Default | Meaning                                                                                                                                                                      |
 | --------------- | ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,7 +84,9 @@ reset that deletes every row of the database and seeds it again.
 
 > **Warning:** a demo instance is public and disposable. The reset wipes all data, and every
 > visitor can sign in and change things. Never enable `DEMO_MODE` on an instance that holds real
-> events or accounts.
+> events or accounts. As a safety net, starting with `DEMO_MODE=true` refuses (and exits) when
+> the database contains accounts other than the demo ones, instead of wiping them; delete the
+> sandbox database to reseed a demo instance whose demo accounts were removed.
 
 ## Legal notice (Impressum)
 

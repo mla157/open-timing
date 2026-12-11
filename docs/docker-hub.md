@@ -70,7 +70,7 @@ docker compose --profile postgres up -d
 ```
 
 ```dotenv
-DATABASE_URL=postgresql://open-timing:change-me@postgres:5432/open-timing
+DATABASE_URL=postgresql://open-timing:<password>@postgres:5432/open-timing
 ```
 
 The `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` values in `.env` must match the URL.

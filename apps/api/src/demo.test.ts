@@ -2,11 +2,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEMO_ACCOUNTS, DEMO_EVENT_ID, DEMO_PASSWORD } from './demo.js';
 import { DEMO_RESET_COOLDOWN_MS } from './routes/demo.js';
+import { buildApp } from './app.js';
+import { loadConfig } from './config.js';
+import { Store } from './db/repositories.js';
 import {
+  CapturingMailer,
   cookieFrom,
   createTestApp,
   login,
   POSTGRES_URL,
+  setupAdmin,
   type DbKind,
   type TestApp,
 } from './test-helpers.js';
@@ -101,6 +106,25 @@ function suite(kind: DbKind, skip: boolean): void {
       const after = cookieFrom(lastReset.res.headers['set-cookie']);
       const events = await call('GET', '/api/events', after);
       expect(events.json().events.map((e: Json) => e.id)).toEqual([DEMO_EVENT_ID]);
+    });
+
+    it('refuses to seed demo data over a database with real accounts', async () => {
+      // A real instance (demo off) with its own administrator…
+      t = await createTestApp(kind, {});
+      await setupAdmin(t);
+      // …must not be wiped by accidentally starting it with DEMO_MODE=true.
+      const config = loadConfig({
+        DEMO_MODE: 'true',
+        DATA_DIR: t.config.dataDir,
+        ...(t.config.webDistDir !== undefined ? { WEB_DIST_DIR: t.config.webDistDir } : {}),
+      });
+      await expect(
+        buildApp(config, {
+          store: new Store(t.db),
+          mailer: new CapturingMailer(),
+          now: t.clock.now,
+        }),
+      ).rejects.toThrow(/Refusing to start in demo mode/);
     });
 
     it('stays off without DEMO_MODE', async () => {
