@@ -63,9 +63,10 @@ every server start - do not store anything you care about.
   outdoor display mode improves readability in sunlight.
 - **Results.** Ranking overall and per age group, DNS/DNF/DSQ statuses, configurable time
   resolution (seconds, tenths, hundredths, milliseconds), publication on a public results page
-  with an optional access password, a participant lookup by start number and birth year, and CSV
-  and PDF export. See [docs/results-and-truncation.md](docs/results-and-truncation.md) for how
-  times are truncated and ranked.
+  with an optional access password, a participant lookup by start number and birth year, a
+  full-screen live scoreboard for a venue display, and CSV and PDF export. See
+  [docs/results-and-truncation.md](docs/results-and-truncation.md) for how times are truncated
+  and ranked.
 - **Certificates.** Certificate (Urkunde) PDFs for single participants or all of them, with an
   optional background image. Certificates and printable start-number cards carry a QR code to the
   participant lookup.

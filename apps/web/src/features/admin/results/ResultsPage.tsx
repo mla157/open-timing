@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useApi, type EventView } from '../../../api';
-import { Button } from '../../../components/Button';
+import { Button, LinkButton } from '../../../components/Button';
 import { Checkbox } from '../../../components/Checkbox';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { CopyButton } from '../../../components/CopyButton';
@@ -40,6 +40,7 @@ export default function ResultsPage() {
 
   const publicPath = `/events/${encodeURIComponent(event.id)}/results`;
   const publicUrl = `${window.location.origin}${publicPath}`;
+  const scoreboardPath = `/events/${encodeURIComponent(event.id)}/scoreboard`;
 
   /** Runs one change of the event and shows its outcome. */
   const run = async (
@@ -159,6 +160,9 @@ export default function ResultsPage() {
               {t('admin.results.publish')}
             </Button>
           )}
+          <LinkButton variant="secondary" to={scoreboardPath}>
+            {t('admin.results.openScoreboard')}
+          </LinkButton>
         </div>
       </section>
 

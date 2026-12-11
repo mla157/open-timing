@@ -1,0 +1,113 @@
+/*
+ * The big-display scoreboard (roadmap 2.6). Only tokens of styles/theme.css are used, so the
+ * device theme and outdoor mode apply; the sizes grow with the viewport instead of fixed pixels.
+ */
+
+.scoreboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.scoreboard:fullscreen {
+  overflow-y: auto;
+  padding: var(--space-3);
+  background: var(--color-bg);
+}
+
+.scoreboard__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.scoreboard__title {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 4rem);
+  line-height: 1.1;
+}
+
+.scoreboard__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: clamp(1rem, 2vw, 1.5rem);
+}
+
+.scoreboard__meta > * + *::before {
+  content: ' · ';
+}
+
+.scoreboard__live {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-success-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-success-bg);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.scoreboard__live--lost {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+}
+
+.scoreboard__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.scoreboard__controls .field {
+  margin-bottom: 0;
+}
+
+.scoreboard__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.scoreboard__heading {
+  margin: 0;
+  font-size: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.scoreboard__count {
+  margin: 0;
+  font-weight: 600;
+}
+
+.scoreboard__table {
+  font-size: clamp(1.125rem, 2.4vw, 2rem);
+}
+
+.scoreboard__table .results-table__cell {
+  padding: var(--space-2) var(--space-3);
+}
+
+.scoreboard__table .results-rank {
+  min-width: 3ch;
+  font-size: 1.15em;
+}
+
+.scoreboard__table .results-time {
+  font-weight: 700;
+}
+
+.scoreboard__more {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: clamp(1rem, 2vw, 1.5rem);
+}
+
+@media print {
+  .scoreboard__controls {
+    display: none;
+  }
+}

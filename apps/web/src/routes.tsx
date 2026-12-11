@@ -49,6 +49,18 @@ export const routes: RouteObject[] = [
         children: [{ path: 'account', lazy: page(() => import('./features/account')) }],
       },
 
+      // Big-display scoreboard (roadmap 2.6): opened from an organizer session on the venue
+      // screen; the published results stay the public data source.
+      {
+        element: <RequireRole roles={['administrator', 'organizer', 'timekeeper']} />,
+        children: [
+          {
+            path: 'events/:eventId/scoreboard',
+            lazy: page(() => import('./features/scoreboard')),
+          },
+        ],
+      },
+
       // Organizer backend (task 15.2): the feature owns every route below /admin
       {
         element: <RequireRole roles={['administrator', 'organizer']} />,

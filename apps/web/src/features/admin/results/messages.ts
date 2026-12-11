@@ -8,6 +8,7 @@ export const de = {
   statusUnpublished:
     'Die Ergebnisse sind nicht veröffentlicht. Die Ergebnisseite zeigt „noch nicht veröffentlicht“.',
   publicAddress: 'Adresse der Ergebnisseite:',
+  openScoreboard: 'Ergebnisanzeige öffnen',
   publish: 'Ergebnisse veröffentlichen',
   unpublish: 'Veröffentlichung zurücknehmen',
   published: 'Die Ergebnisse sind jetzt veröffentlicht.',
@@ -58,6 +59,7 @@ export const en: Translation<typeof de> = {
     'The results are published. Anyone with the address can see them, unless you set up password protection.',
   statusUnpublished: 'The results are not published. The results page says “not yet published”.',
   publicAddress: 'Address of the results page:',
+  openScoreboard: 'Open scoreboard',
   publish: 'Publish results',
   unpublish: 'Withdraw publication',
   published: 'The results are now published.',

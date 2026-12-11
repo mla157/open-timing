@@ -116,6 +116,12 @@ test.describe.serial('browser smoke', () => {
     await page.goto(`/events/${eventId}/results`);
     await expect(page.getByRole('heading', { name: /Results: E2E Time Trial/ })).toBeVisible();
     await expect(page.getByRole('rowheader', { name: 'Ada Example' })).toBeVisible();
+
+    // The venue scoreboard shows the same published ranking in big type (roadmap 2.6).
+    await page.goto(`/events/${eventId}/scoreboard`);
+    await expect(page.getByRole('heading', { name: 'Live: E2E Time Trial' })).toBeVisible();
+    await expect(page.getByRole('rowheader', { name: 'Ada Example' })).toBeVisible();
+    await expect(page.getByText('Live', { exact: true })).toBeVisible();
   });
 
   test('does not scroll horizontally at 360 px', async ({ page }) => {

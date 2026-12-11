@@ -750,6 +750,14 @@ function suite(kind: DbKind, skip: boolean): void {
         );
         await call('DELETE', `/api/events/${event['id']}/time-records/${id}`, org.cookie);
         await watcher.waitFor((f) => f.event === 'record.deleted');
+
+        // Publishing (and unpublishing) also notifies subscribers, so an open scoreboard shows
+        // or hides the results without waiting for its next poll (roadmap 2.6).
+        const resultsFrames = () =>
+          watcher.frames.filter((f) => f.event === 'results.updated').length;
+        const beforePublish = resultsFrames();
+        await call('POST', `/api/events/${event['id']}/results/publish`, org.cookie);
+        await expect.poll(() => resultsFrames()).toBeGreaterThan(beforePublish);
       });
 
       it('streams only to authorized users and only the subscribed event', async () => {

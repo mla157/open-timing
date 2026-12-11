@@ -153,6 +153,8 @@ export function registerResultsRoutes(app: FastifyInstance, ctx: AppContext): vo
             r,
           );
         });
+        // The scoreboard (roadmap 2.6) and other open result views reload when this changes.
+        ctx.bus.publish(event.id, { event: 'results.updated', data: { eventId: event.id } });
         const updated = await repos.events.findById(event.id);
         return { event: await toEventView(repos, updated ?? event) };
       },
