@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0](https://github.com/mla157/open-timing/compare/v1.3.0...v1.4.0) (2026-12-11)
+
+
+### Features
+
+* **web:** quieter sticky top bar with ghost tool selects ([4691185](https://github.com/mla157/open-timing/commit/4691185dec7a1414e208529aacbb4156d645e3f0))
+* **web:** show demo credentials hint on demo instances ([8dea760](https://github.com/mla157/open-timing/commit/8dea760714c33897ff2f188c85439e73a7d1d66e))
+
+
+### Bug Fixes
+
+* **security:** remediate pentest findings PT-01 to PT-10 ([1767866](https://github.com/mla157/open-timing/commit/1767866becbb8a04b7c4f489972d385f7f0db55b))
+
 ## [1.3.0](https://github.com/mla157/open-timing/compare/v1.2.0...v1.3.0) (2026-12-11)
 
 
