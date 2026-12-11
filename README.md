@@ -1,9 +1,41 @@
-# open-timing
+<p align="center">
+  <img src="apps/web/public/favicon.svg" width="96" height="96" alt="The open-timing stopwatch mark">
+</p>
 
-open-timing is a self-hosted web application for sports timekeeping. It is built first for
-individual bike time trials, where participants start at fixed intervals and finish at a line.
-One process serves the API and the web app (a PWA), and the default setup needs no external
-database.
+<h1 align="center">open-timing</h1>
+
+<p align="center">
+  <strong>Your race day, on any phone with a browser.</strong><br>
+  A self-hosted timekeeping app for sports events — built first for individual bike time trials,
+  free and open source, with no vendor lock-in and no subscriptions.
+</p>
+
+<p align="center">
+  <a href="https://github.com/mla157/open-timing/releases"><img src="https://img.shields.io/github/v/release/mla157/open-timing?label=release&logo=github" alt="Latest release"></a>
+  <a href="https://hub.docker.com/r/mla157/open-timing"><img src="https://img.shields.io/docker/v/mla157/open-timing?label=docker&logo=docker&logoColor=white" alt="Docker image"></a>
+  <a href="https://github.com/mla157/open-timing/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mla157/open-timing/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/mla157/open-timing" alt="License: MIT"></a>
+</p>
+
+---
+
+## What it does
+
+Organize a race in a few evenings, not a procurement project. open-timing runs on your own
+server — a single Docker container with its own database is enough — and covers a whole day of
+timekeeping:
+
+1. **Before the race.** Publish a sign-up page where riders register themselves. You assign start
+   numbers and start times with a click, print the start list, and hand out jobs.
+2. **On race day.** Your helpers open the timekeeping view on their phones — no app install, it
+   is a PWA. Every start and finish is one tap, and it works even when the network does not:
+   times are recorded on the device and synced when it reconnects. Several people can timekeep
+   the same event and see each other's times live.
+3. **After the finish.** Rankings appear automatically, overall and per age group. Publish them
+   with a link, print certificates, export everything as CSV for your club's records.
+
+Your data stays yours: results and registrations live in your database, exports are plain files,
+and deleting a registration removes the personal data.
 
 ## Features
 
@@ -13,14 +45,15 @@ database.
 - **Events and age groups.** Organizers create events, define age groups (or start from a
   template), choose whether age counts on the event date or the event year, and open or close
   registration.
-- **Registrations and start list.** Searchable registration table, CSV import and export,
-  start numbers and start times at a fixed interval, regeneration that keeps existing
-  assignments, and a print view.
+- **Registrations and start list.** Searchable registration table, CSV import and export with a
+  column mapping for club database exports, start numbers and start times at a fixed interval,
+  regeneration that keeps existing assignments, and a print view.
 - **Timekeeping.** A mobile-friendly view for start and finish times. Keyboard and hardware
-  input, start-number checks while typing, transponder codes, several stations per event, and a
-  clock offset measurement against the server. Records are created on the device, queued while
-  offline and uploaded in recording order. Uploads are idempotent. Other timekeepers see new
-  records live (Server-Sent Events). An outdoor display mode improves readability in sunlight.
+  input, start-number checks while typing, transponder codes with presets for common RFID
+  systems, several stations per event, and a clock offset measurement against the server.
+  Records are created on the device, queued while offline and uploaded in recording order.
+  Uploads are idempotent. Other timekeepers see new records live (Server-Sent Events). An
+  outdoor display mode improves readability in sunlight.
 - **Results.** Ranking overall and per age group, DNS/DNF/DSQ statuses, configurable time
   resolution (seconds, tenths, hundredths, milliseconds), publication on a public results page
   with an optional access password, and CSV and PDF export. See
@@ -34,12 +67,32 @@ database.
   authentication events and administrative changes.
 - **Privacy.** Deleting a registration deletes the personal data. Anonymizing an event replaces
   names and contact data and keeps the results.
-- **Data exchange.** Registration CSV and Event JSON export and import.
+- **Data exchange.** Registration CSV and Event JSON export and import, Excel (`.xlsx`) files,
+  and a timer-box listener that takes lines from finish-line hardware and RFID readers
+  ([docs/timer-listener.md](docs/timer-listener.md)).
 - **Operations.** Health endpoint at `/health`, OpenAPI document at `/api/openapi.json`,
   automatic database migration on start, SQLite by default and PostgreSQL optionally.
 - **Legal notice.** An `/impressum` page with the operator details from the `LEGAL_*`
   environment variables (§ 5 DDG, § 18 (2) MStV), linked in the footer.
 - **Languages.** German and English. See [Languages](#languages).
+
+## Branding
+
+The visual identity is implemented once in the web app and follows from a single set of design
+tokens:
+
+- **Mark and name.** The brand mark is a stopwatch, drawn as an inline SVG in
+  `apps/web/src/components/Logo.tsx`; the wordmark next to it carries the name. The favicon and
+  the PWA icons (`apps/web/public/favicon.svg`, `apps/web/public/icons/`) are derived from it.
+- **Colour.** The primary colour is indigo (`#4338ca`); the palette lives in
+  `apps/web/src/styles/theme.css` as CSS variables. Components never use fixed colours or sizes,
+  only these tokens, which also guarantees the contrast levels checked in `theme.test.ts`.
+- **Light and dark.** Dark mode follows the operating system (`prefers-color-scheme`).
+- **Outdoor mode.** The timekeeping view can switch to a high-contrast black-on-white scheme with
+  larger type and targets for screens in direct sunlight.
+- **Landing page and footer.** The home page (`/`) presents the product with a race-day
+  infographic to anonymous visitors. The footer shows the running version, commit and repository
+  link from `GET /api/meta`.
 
 ## Quick start with Docker
 
