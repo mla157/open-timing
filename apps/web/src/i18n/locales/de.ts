@@ -53,6 +53,11 @@ export const messages = {
     account: 'Konto',
     signedInAs: 'Angemeldet als {name}',
     offline: 'Keine Verbindung zum Server. Die zuletzt geladene Version wird verwendet.',
+    demoHintTitle: 'Demo-Instanz',
+    demoHint:
+      'Alle Daten sind Beispieldaten, die von allen Besuchern geteilt werden. Geben Sie keine echten Daten ein und melden Sie sich zum Ausprobieren mit einem Demo-Konto an:',
+    demoHintAccount: '{role}: {email} (Passwort: {password})',
+    demoHintLink: 'Zur Demo-Seite mit Ein-Klick-Anmeldung und Zurücksetzen',
     footer: 'open-timing ist freie Software.',
     version: 'Version {version}',
     changelog: 'Änderungen',

@@ -48,6 +48,11 @@ export const messages: Translation<typeof de> = {
     account: 'Account',
     signedInAs: 'Signed in as {name}',
     offline: 'No connection to the server. The last loaded version is in use.',
+    demoHintTitle: 'Demo instance',
+    demoHint:
+      'All data is sample data shared by every visitor. Do not enter real data; sign in with a demo account to try it out:',
+    demoHintAccount: '{role}: {email} (password: {password})',
+    demoHintLink: 'Go to the demo page for one-click sign-in and reset',
     footer: 'open-timing is free software.',
     version: 'Version {version}',
     changelog: 'Changelog',

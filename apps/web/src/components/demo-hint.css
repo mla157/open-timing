@@ -1,0 +1,7 @@
+.demo-hint__accounts {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}

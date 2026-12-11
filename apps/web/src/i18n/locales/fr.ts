@@ -48,6 +48,11 @@ export const messages: Translation<typeof de> = {
     account: 'Compte',
     signedInAs: 'Connecté en tant que {name}',
     offline: 'Pas de connexion au serveur. La dernière version chargée est utilisée.',
+    demoHintTitle: 'Instance de démo',
+    demoHint:
+      "Toutes les données sont des données d'exemple partagées par tous les visiteurs. N'entrez pas de données réelles ; connectez-vous avec un compte de démo pour l'essayer :",
+    demoHintAccount: '{role} : {email} (mot de passe : {password})',
+    demoHintLink: 'Aller à la page de démo pour une connexion en un clic et une réinitialisation',
     footer: 'open-timing est un logiciel libre.',
     version: 'Version {version}',
     changelog: 'Journal des versions',

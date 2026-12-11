@@ -8,6 +8,7 @@ import { useApi } from '../api';
 import type { AppMeta } from '../api/types';
 import { Alert } from './Alert';
 import { Button } from './Button';
+import { DemoHint } from './DemoHint';
 import { Loading } from './Loading';
 import { Logo } from './Logo';
 import { SkipLink } from './SkipLink';
@@ -188,6 +189,7 @@ export function AppLayout() {
         </div>
       </header>
       <main id={MAIN_ID} ref={mainRef} tabIndex={-1} className="app-main container">
+        <DemoHint />
         {auth.offline ? (
           <div className="app-main__notice">
             <Alert variant="warning">{t('layout.offline')}</Alert>
