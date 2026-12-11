@@ -50,7 +50,9 @@ export const messages: Translation<typeof de> = {
     offline: 'Pas de connexion au serveur. La dernière version chargée est utilisée.',
     footer: 'open-timing est un logiciel libre.',
     version: 'Version {version}',
+    changelog: 'Journal des versions',
     sourceCode: 'Code source sur GitHub',
+    imprint: 'Mentions légales',
     navigated: 'Page ouverte : {title}',
   },
   pwa: {
