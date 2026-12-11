@@ -3,7 +3,14 @@
  * cannot encode, long text, many pages and template filling.
  */
 import { Buffer } from 'node:buffer';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import {
+  PDFArray,
+  PDFDocument,
+  PDFContentStream,
+  PDFRawStream,
+  StandardFonts,
+  decodePDFRawStream,
+} from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { ResultLine } from '../events/results-view.js';
 import { formatDocumentDate, resolveLocale } from '../http/locale.js';
@@ -15,6 +22,7 @@ import {
   assertDecodableImage,
   certificateData,
   createCertificatesPdf,
+  createStartNumbersPdf,
   fillTemplate,
   pngSize,
   sniffImage,
@@ -203,6 +211,64 @@ describe('certificate PDFs', () => {
     // Body text is 20 pt, headings 40 pt.
     expect(text).toContain(' 20 Tf');
     expect(text).not.toContain(' 40 Tf');
+  });
+
+  it('draws the QR of the lookup link as rectangles in the lower right (roadmap 1.5)', async () => {
+    const withQr = await createCertificatesPdf(
+      [
+        {
+          data: certificateData(EVENT, line()),
+          qr: { text: 'https://example.org/events/e1/lookup?startNumber=12' },
+        },
+      ],
+      '{name}',
+      undefined,
+    );
+    const withoutQr = await createCertificatesPdf(
+      [{ data: certificateData(EVENT, line()) }],
+      '{name}',
+      undefined,
+    );
+    const qrBytes = Buffer.from(withQr).length;
+    expect(qrBytes).toBeGreaterThan(Buffer.from(withoutQr).length);
+    // Many small filled rectangles: the dark modules of the code. pdf-lib draws rectangles as
+    // filled paths, so each dark module ends in `h f` (the operators are not `re`).
+    const loaded = await PDFDocument.load(withQr);
+    const contents = loaded.getPage(0).node.normalizedEntries().Contents;
+    const array = contents instanceof PDFArray ? contents : undefined;
+    const operators = (array?.asArray() ?? [])
+      .map((ref) => loaded.context.lookup(ref))
+      .map((stream) => {
+        if (stream instanceof PDFRawStream) {
+          // `Uint8Array.toString` would give a comma-separated list of the byte values.
+          return Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1');
+        }
+        if (stream instanceof PDFContentStream) return stream.getContentsString();
+        return '';
+      })
+      .join('');
+    // pdf-lib draws rectangles as filled paths, so each dark module ends in `h f`:
+    // the QR of a lookup link has several hundred modules.
+    expect((operators.match(/\nf\n/g) ?? []).length).toBeGreaterThan(100);
+    expect(loaded.getPageCount()).toBe(1);
+  });
+
+  it('prints one start-number card per registration with the number and the QR (roadmap 1.5)', async () => {
+    const pdf = await createStartNumbersPdf([
+      {
+        startNumber: 12,
+        name: 'Anna Muster',
+        event: 'Zeitfahren',
+        date: '15.05.2027',
+        qr: 'https://example.org/events/e1/lookup?startNumber=12',
+      },
+      { startNumber: 13, name: 'Ben Beispiel', event: 'Zeitfahren', date: '15.05.2027' },
+    ]);
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBe(2);
+    const text = pdfText(Buffer.from(pdf));
+    expect(text).toContain(hexOf('Anna Muster'));
+    expect(text).toContain(hexOf('Ben Beispiel'));
+    expect(text).toContain(hexOf('Zeitfahren'));
   });
 });
 

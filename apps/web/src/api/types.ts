@@ -409,6 +409,20 @@ export interface PublicStartList {
   entries: PublicStartListEntry[];
 }
 
+/** Answer of the participant lookup (roadmap 1.5): rank, time and certificate of one person. */
+export interface ParticipantLookup {
+  registrationId: string;
+  startNumber: number;
+  /** Name as displayed (abbreviated when the event uses abbreviated names). */
+  name: string;
+  rank?: number;
+  ageGroup?: string;
+  ageGroupRank?: number;
+  status: string;
+  time?: string;
+  certificateAvailable: boolean;
+}
+
 // --- start list --------------------------------------------------------------------------
 
 export interface StartListEntry {

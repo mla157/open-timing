@@ -6,8 +6,8 @@ coding agents should read `AGENTS.md` at the repository root.
 ## Done and verified
 
 - All specification tasks (`tasks.md`, tasks 1 to 18) are implemented. From the repository root,
-  `typecheck`, `lint`, `format:check`, `build`, `npm test` and `npm run test:e2e` are green: 122 test
-  files, 1641 tests pass, 145 skipped (PostgreSQL cases without `TEST_POSTGRES_URL`), and 13
+  `typecheck`, `lint`, `format:check`, `build`, `npm test` and `npm run test:e2e` are green: 124 test
+  files, 1660 tests pass, 148 skipped (PostgreSQL cases without `TEST_POSTGRES_URL`), and 13
   Playwright tests in Chromium.
 - Releases: v1.0.0, v1.0.1, v1.0.2 (2026-12-09). Multi-architecture Docker images (linux/amd64 and
   linux/arm64) are published on Docker Hub for 1.0.2 with tags `latest`, `1.0` and `1.0.2`; the
@@ -54,6 +54,12 @@ coding agents should read `AGENTS.md` at the repository root.
   late entry pre-fills the next start number and start time (the organizer create endpoint takes
   both); the device settings test the sounds and offer vibration; one tap undoes the last record
   (a pending one is discarded from the queue, an uploaded one is deleted on the server, audited).
+- The remaining Phase 1 items: the registration CSV/Excel import can be previewed with `?dryRun=true`
+  (the same validation and conflict checks run, but nothing is written or audited), and a participant
+  can look up their result by start number plus birth year at `/events/:id/lookup`. A wrong year,
+  an unknown number and unpublished results all answer 404, and repeated wrong years block the
+  client address. Certificates and the new printable start-number cards carry a QR code to that
+  lookup page.
 - The home page is a real landing page: hero with facts, feature cards, the three steps of an
   event, and a race-day infographic (start line, finish-time bars, rank chips) — in German and
   English. Signed-in visitors still see their events with direct timekeeping links first.

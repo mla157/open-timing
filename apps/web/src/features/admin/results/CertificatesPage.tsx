@@ -380,6 +380,13 @@ export default function CertificatesPage() {
         >
           {t('admin.certificates.allDownload')}
         </DownloadButton>
+        <DownloadButton
+          variant="secondary"
+          fallbackName={`start-numbers-${event.id}.pdf`}
+          load={() => api.certificates.startNumbersPdf(event.id)}
+        >
+          {t('admin.certificates.startNumbersDownload')}
+        </DownloadButton>
       </section>
 
       <ConfirmDialog

@@ -52,8 +52,9 @@ every server start - do not store anything you care about.
   template), choose whether age counts on the event date or the event year, and open or close
   registration.
 - **Registrations and start list.** Searchable registration table, CSV import and export with a
-  column mapping for club database exports, start numbers and start times at a fixed interval,
-  regeneration that keeps existing assignments, and a print view.
+  column mapping for club database exports and a dry-run preview before anything is written,
+  start numbers and start times at a fixed interval, regeneration that keeps existing assignments,
+  and a print view.
 - **Timekeeping.** A mobile-friendly view for start and finish times. Keyboard and hardware
   input, start-number checks while typing, transponder codes with presets for common RFID
   systems, several stations per event, and a clock offset measurement against the server.
@@ -62,11 +63,12 @@ every server start - do not store anything you care about.
   outdoor display mode improves readability in sunlight.
 - **Results.** Ranking overall and per age group, DNS/DNF/DSQ statuses, configurable time
   resolution (seconds, tenths, hundredths, milliseconds), publication on a public results page
-  with an optional access password, and CSV and PDF export. See
-  [docs/results-and-truncation.md](docs/results-and-truncation.md) for how times are truncated
-  and ranked.
+  with an optional access password, a participant lookup by start number and birth year, and CSV
+  and PDF export. See [docs/results-and-truncation.md](docs/results-and-truncation.md) for how
+  times are truncated and ranked.
 - **Certificates.** Certificate (Urkunde) PDFs for single participants or all of them, with an
-  optional background image.
+  optional background image. Certificates and printable start-number cards carry a QR code to the
+  participant lookup.
 - **Users and roles.** Administrator, Organizer and Timekeeper, with per-event grants for
   timekeepers, login lockout after repeated failures, password reset by email, an account page to
   change your own name and password and to manage your sessions, and an audit log of

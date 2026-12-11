@@ -27,5 +27,12 @@ export function certificatesApi(client: ApiClient) {
       }),
     combinedPdfUrl: (eventId: string, locale?: string) =>
       client.url(`/api/events/${enc(eventId)}/certificates.pdf`, { locale }),
+
+    /**
+     * One PDF page per registration with a start number (roadmap 1.5): the number, the name and
+     * a QR that opens the participant lookup. 409 `no_start_numbers` when none has one.
+     */
+    startNumbersPdf: (eventId: string): Promise<DownloadedFile> =>
+      client.file('GET', `/api/events/${enc(eventId)}/start-numbers.pdf`),
   };
 }

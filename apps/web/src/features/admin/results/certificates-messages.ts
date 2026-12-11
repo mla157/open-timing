@@ -68,6 +68,7 @@ export const de = {
   allDisabledNote:
     'Urkunden sind ausgeschaltet: Besucher der Ergebnisseite sehen keine Urkunden-Aktion. Das gemeinsame PDF können Sie trotzdem erstellen.',
   allDownload: 'Alle Urkunden als PDF herunterladen',
+  startNumbersDownload: 'Startnummerkarten als PDF herunterladen',
 };
 
 export const en: Translation<typeof de> = {
@@ -137,4 +138,5 @@ export const en: Translation<typeof de> = {
   allDisabledNote:
     'Certificates are switched off: visitors of the results page see no certificate action. You can still create the combined PDF.',
   allDownload: 'Download all certificates as PDF',
+  startNumbersDownload: 'Download start-number cards as PDF',
 };

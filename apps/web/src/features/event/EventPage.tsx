@@ -71,6 +71,12 @@ export default function EventPage() {
                   <span className="event-card__text">{t('event.resultsText')}</span>
                 </Link>
               </li>
+              <li>
+                <Link className="event-card" to={`/events/${eventId}/lookup`}>
+                  <span className="event-card__title">{t('event.lookup')}</span>
+                  <span className="event-card__text">{t('event.lookupText')}</span>
+                </Link>
+              </li>
             </ul>
           </nav>
           <p>

@@ -1,5 +1,6 @@
 import type { ApiClient, DownloadedFile } from './client';
 import type {
+  ParticipantLookup,
   PublicEvent,
   PublicEventListItem,
   PublicResults,
@@ -76,6 +77,21 @@ export function publicApi(client: ApiClient) {
      */
     startList: (eventId: string, signal?: AbortSignal) =>
       client.json<PublicStartList>('GET', `${base(eventId)}/start-list`, {
+        ...(signal ? { signal } : {}),
+      }),
+
+    /**
+     * Looks up one participant by start number and birth year (roadmap 1.5). The birth year is
+     * the privacy factor: a wrong year answers 404 like an unknown number. Published results
+     * only; an event with an access password answers 401 until it is entered.
+     */
+    lookup: (
+      eventId: string,
+      input: { startNumber: number; birthYear: string },
+      signal?: AbortSignal,
+    ) =>
+      client.json<ParticipantLookup>('GET', `${base(eventId)}/lookup`, {
+        query: { ...input },
         ...(signal ? { signal } : {}),
       }),
   };

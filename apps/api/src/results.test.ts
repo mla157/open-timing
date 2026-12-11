@@ -3,7 +3,7 @@
  * privacy operations (tasks 13.1-13.5).
  */
 import { Buffer } from 'node:buffer';
-import { PDFDocument } from 'pdf-lib';
+import { PDFArray, PDFDocument, PDFContentStream, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Env } from './config.js';
 import {
@@ -159,6 +159,12 @@ function suite(kind: DbKind, skip: boolean): void {
       };
       const publicResults = (eventId: string, query = '', cookie?: string) =>
         call('GET', `/api/public/events/${eventId}/results${query}`, cookie);
+      const lookup = (eventId: string, startNumber: number, year: string, cookie?: string) =>
+        call(
+          'GET',
+          `/api/public/events/${eventId}/lookup?startNumber=${startNumber}&birthYear=${year}`,
+          cookie,
+        );
       const setPassword = async (eventId: string, password = 'secret-pw') => {
         const res = await call('PUT', `/api/events/${eventId}/access-password`, org, { password });
         expect(res.status).toBe(200);
@@ -176,6 +182,7 @@ function suite(kind: DbKind, skip: boolean): void {
         createEvent,
         publish,
         publicResults,
+        lookup,
         setPassword,
         enter,
       };
@@ -246,6 +253,52 @@ function suite(kind: DbKind, skip: boolean): void {
 
         const en = await publicResults(eventId, '?locale=en-GB');
         expect(en.json().results[0].elapsed).toBe('01:00.1');
+      });
+
+      it('looks up one participant by start number and birth year (roadmap 1.5)', async () => {
+        const { createEvent, publish, lookup, setPassword, enter } = await setup();
+        const { eventId } = await createEvent();
+
+        // Unpublished: no information at all (the same answer as an unknown number).
+        expect((await lookup(eventId, 1, '1990')).status).toBe(404);
+        await publish(eventId);
+
+        // The birth year is the privacy factor: wrong or missing year behaves like not found.
+        const found = await lookup(eventId, 1, '1990');
+        expect(found.status).toBe(200);
+        expect(found.json()).toMatchObject({
+          startNumber: 1,
+          name: 'Alice Anders',
+          rank: 1,
+          ageGroup: 'Open',
+          ageGroupRank: 1,
+          status: 'ok',
+          time: '01:00,1',
+          certificateAvailable: true,
+        });
+        // The response never carries more than the results page shows (no birth date, contact).
+        expect(found.body).not.toContain('1990-01-01');
+        expect(found.body).not.toContain('example.org');
+
+        expect((await lookup(eventId, 1, '1991')).status).toBe(404);
+        expect((await lookup(eventId, 1, 'ab90')).status).toBe(404);
+        expect((await lookup(eventId, 99, '1990')).status).toBe(404);
+
+        // With an access password the lookup needs the access like the results page.
+        await setPassword(eventId);
+        expect((await lookup(eventId, 1, '1990')).status).toBe(401);
+        const ok = await enter(eventId, 'secret-pw');
+        const cookie = cookieFrom(ok.headers['set-cookie']);
+        expect((await lookup(eventId, 1, '1990', cookie)).status).toBe(200);
+
+        // Five wrong years block the address for a while (429); a correct year does not clear it.
+        for (let i = 0; i < 4; i++) {
+          expect((await lookup(eventId, 1, '1944', cookie)).status).toBe(404);
+        }
+        const blocked = await lookup(eventId, 1, '1944', cookie);
+        expect(blocked.status).toBe(429);
+        expect(blocked.json().error).toBe('too_many_attempts');
+        expect((await lookup(eventId, 1, '1990', cookie)).status).toBe(200);
       });
 
       it('filters by age group and abbreviates names on request', async () => {
@@ -690,6 +743,52 @@ function suite(kind: DbKind, skip: boolean): void {
         const res = await call('GET', `/api/events/${eventId}/certificates.pdf`, org);
         expect(res.status).toBe(409);
         expect(res.json().error).toBe('no_ranked_results');
+      });
+
+      it('prints start-number cards with the number, name and QR (roadmap 1.5)', async () => {
+        const { createEvent, call, org, other, tt } = await setup();
+        const { eventId } = await createEvent();
+
+        // Without start numbers there is nothing to print (a fresh event).
+        const empty = await call('POST', '/api/events', org, {
+          name: 'No numbers yet',
+          date: '2024-06-15',
+          location: 'Town',
+          registrationDeadline: 1,
+        });
+        const emptyId = empty.json().event.id as string;
+        expect((await call('GET', `/api/events/${emptyId}/start-numbers.pdf`, org)).status).toBe(
+          409,
+        );
+        expect((await call('GET', `/api/events/${eventId}/start-numbers.pdf`, other)).status).toBe(
+          403,
+        );
+
+        // The setup numbers every registration: five cards, one page each.
+        const res = await call('GET', `/api/events/${eventId}/start-numbers.pdf`, org);
+        expect(res.status).toBe(200);
+        expect(res.headers['content-type']).toBe('application/pdf');
+        const doc = await PDFDocument.load(res.raw);
+        expect(doc.getPageCount()).toBe(5);
+        expect(pdfText(res.raw)).toContain(hexOf('Alice Anders'));
+        // The QR of the public lookup link is drawn as filled paths.
+        const contents = doc.getPage(0).node.normalizedEntries().Contents;
+        const array = contents instanceof PDFArray ? contents : undefined;
+        const operators = (array?.asArray() ?? [])
+          .map((ref) => doc.context.lookup(ref))
+          .map((stream) => {
+            if (stream instanceof PDFRawStream) {
+              return Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1');
+            }
+            if (stream instanceof PDFContentStream) return stream.getContentsString();
+            return '';
+          })
+          .join('');
+        expect((operators.match(/\nf\n/g) ?? []).length).toBeGreaterThan(100);
+        const rows = await tt.db.all<Json>(
+          "SELECT action FROM audit_entries WHERE action = 'start_numbers.print'",
+        );
+        expect(rows).toHaveLength(1);
       });
 
       it('accepts a logo or background image and renders with it (Req 9.4)', async () => {

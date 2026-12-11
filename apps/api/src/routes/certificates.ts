@@ -22,6 +22,7 @@ import {
   assertDecodableImage,
   certificateData,
   createCertificatesPdf,
+  createStartNumbersPdf,
   sniffImage,
 } from '../pdf/certificate-pdf.js';
 import { eventParams } from './schemas.js';
@@ -36,6 +37,18 @@ function templateFor(template: string | undefined, locale: string): string {
 /** The event as printed on a certificate: its date in the language of the document (Req 13.5). */
 function printedEvent(event: Event, locale: string): Event {
   return { ...event, date: formatDocumentDate(event.date, locale) };
+}
+
+/** The public lookup link of a participant, for the QR on the certificate (roadmap 1.5). */
+function lookupQr(
+  ctx: AppContext,
+  eventId: string,
+  line: { startNumber?: number },
+): { text: string } | undefined {
+  if (line.startNumber === undefined) return undefined;
+  return {
+    text: `${ctx.config.publicUrl}/events/${encodeURIComponent(eventId)}/lookup?startNumber=${line.startNumber}`,
+  };
 }
 
 export function registerCertificateRoutes(app: FastifyInstance, ctx: AppContext): void {
@@ -186,6 +199,60 @@ export function registerCertificateRoutes(app: FastifyInstance, ctx: AppContext)
     },
   );
 
+  // --- start-number printout (roadmap 1.5) ----------------------------------------------------
+
+  app.get<{ Params: { eventId: string } }>(
+    '/api/events/:eventId/start-numbers.pdf',
+    {
+      preHandler: manage,
+      schema: {
+        tags: ['certificates'],
+        summary:
+          'One PDF page per registration with a start number: the number in large type, the name, and a QR that opens the public participant lookup.',
+        params: eventParams,
+        response: { 403: errorResponseSchema, 404: errorResponseSchema, 409: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const event = await loadManagedEvent(ctx, request.auth, request.params.eventId);
+      const registrations = (await repos.registrations.listByEvent(event.id)).filter(
+        (r) => r.startNumber !== undefined && !r.anonymized,
+      );
+      if (registrations.length === 0) {
+        throw new HttpError(
+          409,
+          'no_start_numbers',
+          'No registration has a start number yet. Generate the start list first.',
+        );
+      }
+      const cards = registrations
+        .sort((a, b) => (a.startNumber ?? 0) - (b.startNumber ?? 0))
+        .map((r) => ({
+          startNumber: r.startNumber ?? 0,
+          name: `${r.firstName} ${r.lastName}`.trim(),
+          event: event.name,
+          date: formatDocumentDate(event.date, 'de'),
+          ...(ctx.config.publicUrl !== ''
+            ? {
+                qr: `${ctx.config.publicUrl}/events/${encodeURIComponent(event.id)}/lookup?startNumber=${r.startNumber}`,
+              }
+            : {}),
+        }));
+      const pdf = await createStartNumbersPdf(cards);
+      await audit(ctx, {
+        entity: 'event',
+        entityId: event.id,
+        action: 'start_numbers.print',
+        userId: request.auth?.user.id,
+        details: { count: cards.length },
+      });
+      return reply
+        .type('application/pdf')
+        .header('Content-Disposition', `attachment; filename="start-numbers-${event.id}.pdf"`)
+        .send(Buffer.from(pdf));
+    },
+  );
+
   // --- combined PDF for organizers (Req 9.8) --------------------------------------------------
 
   app.get<{ Params: { eventId: string }; Querystring: { locale?: string } }>(
@@ -215,7 +282,10 @@ export function registerCertificateRoutes(app: FastifyInstance, ctx: AppContext)
         throw new HttpError(409, 'no_ranked_results', 'There are no ranked results yet.');
       }
       const pdf = await createCertificatesPdf(
-        lines.map((l) => ({ data: certificateData(printedEvent(event, locale), l) })),
+        lines.map((l) => ({
+          data: certificateData(printedEvent(event, locale), l),
+          ...(lookupQr(ctx, event.id, l) !== undefined ? { qr: lookupQr(ctx, event.id, l) } : {}),
+        })),
         templateFor(event.certificateTemplate, locale),
         await repos.certificateImages.find(event.id),
         event.certificateLayout ?? 'landscape',
@@ -278,7 +348,14 @@ export function registerCertificateRoutes(app: FastifyInstance, ctx: AppContext)
         throw new HttpError(404, 'certificate_not_available', 'No certificate is available.');
       }
       const pdf = await createCertificatesPdf(
-        [{ data: certificateData(printedEvent(event, locale), line) }],
+        [
+          {
+            data: certificateData(printedEvent(event, locale), line),
+            ...(lookupQr(ctx, event.id, line) !== undefined
+              ? { qr: lookupQr(ctx, event.id, line) }
+              : {}),
+          },
+        ],
         templateFor(event.certificateTemplate, locale),
         await repos.certificateImages.find(event.id),
         event.certificateLayout ?? 'landscape',

@@ -14,6 +14,8 @@ export const de = {
   startListText: 'Startnummern und Startzeiten',
   results: 'Ergebnisse',
   resultsText: 'Zeiten, Plätze und Urkunden',
+  lookup: 'Ergebnis abrufen',
+  lookupText: 'Startnummer und Geburtsjahr eingeben',
   addToCalendar: 'Zum Kalender hinzufügen (.ics)',
 };
 
@@ -31,6 +33,8 @@ export const en: Translation<typeof de> = {
   startListText: 'Start numbers and start times',
   results: 'Results',
   resultsText: 'Times, ranks and certificates',
+  lookup: 'Look up a result',
+  lookupText: 'Enter the start number and year of birth',
   addToCalendar: 'Add to calendar (.ics)',
 };
 

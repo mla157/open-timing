@@ -13,6 +13,7 @@ import {
 } from 'pdf-lib';
 import { Buffer } from 'node:buffer';
 import type { CertificateLayout, Event } from '@open-timing/shared';
+import { qrMatrix, type QrMatrix } from '@open-timing/domain';
 import type { CertificateImageRow } from '../db/repositories.js';
 import type { ResultLine } from '../events/results-view.js';
 import { wrapText } from './text.js';
@@ -184,6 +185,101 @@ export async function assertDecodableImage(
 
 export interface CertificateEntry {
   data: CertificateData;
+  /**
+   * A QR code below the text (roadmap 1.5): usually the public lookup link of the participant,
+   * so a phone at the notice board can open the result. Without it no code is drawn.
+   */
+  qr?: { text: string } | undefined;
+}
+
+/**
+ * Start-number cards (roadmap 1.5): one page per registration with the number in large type,
+ * the name and a QR that opens the participant lookup. For the printed envelopes or the notice
+ * board at the venue.
+ */
+export interface StartNumberCard {
+  /** The number in large type; missing for a registration without one (it gets no page). */
+  startNumber: number;
+  name: string;
+  event: string;
+  date: string;
+  /** The public lookup link; without it no QR is drawn. */
+  qr?: string;
+}
+
+export async function createStartNumbersPdf(
+  cards: readonly StartNumberCard[],
+): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (const card of cards) {
+    const page = doc.addPage([...PAGE_SIZE.portrait]);
+    const { height: pageHeight } = page.getSize();
+    page.drawText(card.event, {
+      x: MARGIN,
+      y: pageHeight - MARGIN,
+      size: 20,
+      font,
+      color: rgb(0.1, 0.1, 0.1),
+    });
+    page.drawText(card.date, {
+      x: MARGIN,
+      y: pageHeight - MARGIN - 26,
+      size: 14,
+      font,
+      color: rgb(0.35, 0.35, 0.35),
+    });
+    page.drawText(String(card.startNumber), {
+      x: MARGIN,
+      y: pageHeight / 2 - 90,
+      size: 160,
+      font: bold,
+      color: rgb(0.1, 0.1, 0.1),
+    });
+    page.drawText(card.name, {
+      x: MARGIN,
+      y: pageHeight / 2 - 140,
+      size: 28,
+      font,
+      color: rgb(0.1, 0.1, 0.1),
+    });
+    if (card.qr !== undefined) drawQr(page, qrMatrix(card.qr));
+  }
+  return doc.save();
+}
+
+/** Side length of one QR module in points and the quiet zone around the code, in modules. */
+const QR_MODULE_PT = 2.4;
+const QR_QUIET_MODULES = 2;
+
+/** Draws the QR code into the bottom right corner, above the page margin. */
+export function drawQr(page: PDFPage, matrix: QrMatrix): void {
+  const { width: pageWidth } = page.getSize();
+  const side = (matrix.size + 2 * QR_QUIET_MODULES) * QR_MODULE_PT;
+  const originX = pageWidth - MARGIN - side;
+  const originY = MARGIN / 2;
+  const dark = rgb(0.1, 0.1, 0.1);
+  // One rectangle per row run instead of one per module keeps large codes fast.
+  for (let row = 0; row < matrix.size; row++) {
+    let column = 0;
+    while (column < matrix.size) {
+      if (!matrix.isDark(row, column)) {
+        column++;
+        continue;
+      }
+      let run = 1;
+      while (column + run < matrix.size && matrix.isDark(row, column + run)) run++;
+      page.drawRectangle({
+        x: originX + (QR_QUIET_MODULES + column) * QR_MODULE_PT,
+        y: originY + side - (QR_QUIET_MODULES + row + 1) * QR_MODULE_PT,
+        width: run * QR_MODULE_PT,
+        height: QR_MODULE_PT,
+        color: dark,
+      });
+      column += run;
+    }
+  }
 }
 
 export async function createCertificatesPdf(
@@ -200,6 +296,7 @@ export async function createCertificatesPdf(
     const page = doc.addPage([...PAGE_SIZE[layout]]);
     if (embedded !== undefined && image !== undefined) drawImage(page, embedded, image.kind);
     drawText(page, font, bold, templateRows(template, entry.data), image?.kind === 'logo');
+    if (entry.qr !== undefined) drawQr(page, qrMatrix(entry.qr.text));
   }
   return doc.save();
 }
