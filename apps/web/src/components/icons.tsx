@@ -122,6 +122,25 @@ export function ShieldIcon() {
   );
 }
 
+export function GlobeIcon() {
+  return (
+    <Icon>
+      <circle cx="10" cy="10" r="8" />
+      <path d="M2 10h16" />
+      <path d="M10 2c2.4 2.3 3.7 5 3.7 8s-1.3 5.7-3.7 8c-2.4-2.3-3.7-5-3.7-8S7.6 4.3 10 2Z" />
+    </Icon>
+  );
+}
+
+export function ThemeIcon() {
+  return (
+    <Icon>
+      <circle cx="10" cy="10" r="8" />
+      <path d="M10 2a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none" />
+    </Icon>
+  );
+}
+
 export function ServerIcon() {
   return (
     <Icon>

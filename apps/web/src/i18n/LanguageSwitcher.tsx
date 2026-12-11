@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { GlobeIcon } from '../components/icons';
 import { VisuallyHidden } from '../components/VisuallyHidden';
 import { useI18n } from './I18nProvider';
 import './language-switcher.css';
@@ -13,6 +14,9 @@ export function LanguageSwitcher() {
   const id = useId();
   return (
     <div className="language-switcher">
+      <span className="language-switcher__icon">
+        <GlobeIcon />
+      </span>
       <VisuallyHidden as="label" htmlFor={id}>
         {t('language.label')}
       </VisuallyHidden>

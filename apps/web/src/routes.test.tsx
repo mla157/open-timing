@@ -156,9 +156,11 @@ describe('routes', () => {
       'POST /api/auth/logout': {},
     });
     renderApp('/', api);
-    expect(await screen.findByText('Angemeldet als Alex Admin')).toBeTruthy();
+    // The header chip shows the initials and the name; its accessible name says where it leads.
+    expect(await screen.findByRole('link', { name: 'Konto: Alex Admin' })).toBeTruthy();
+    expect(screen.getByText('Alex Admin')).toBeTruthy();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Abmelden' }));
     expect(await screen.findByRole('link', { name: 'Anmelden' })).toBeTruthy();
-    expect(screen.queryByText('Angemeldet als Alex Admin')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Konto: Alex Admin' })).toBeNull();
   });
 });

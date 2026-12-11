@@ -5,7 +5,11 @@
   min-height: 100dvh;
 }
 
+/* Sticky, so the navigation and the session state stay reachable on long pages. */
 .app-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   border-bottom: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
   box-shadow: var(--shadow-1);
@@ -15,8 +19,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
-  padding-block: var(--space-2);
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-1);
 }
 
 .app-header__brand {
@@ -27,70 +31,156 @@
   color: var(--color-text);
   font-size: var(--font-size-h2);
   font-weight: 700;
+  letter-spacing: var(--letter-spacing-heading);
   text-decoration: none;
 }
 
-.app-header__brand .logo {
-  flex: none;
+/* The stopwatch as a small app-icon tile, so the brand carries a shape and not only text. */
+.app-header__logo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
   color: var(--color-primary);
+  line-height: 0;
 }
 
 .app-header__nav {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-1);
 }
 
+/* Quiet links: muted at rest, a tint wash on hover, a soft primary tint when current.
+   The current page must not look like the primary action of the page below it. */
 .app-header__nav a {
   display: inline-flex;
   align-items: center;
   min-height: var(--target-size);
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-3);
   border-radius: var(--radius-pill);
-  color: var(--color-text);
+  color: var(--color-text-muted);
   font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
 }
 
 .app-header__nav a:hover {
-  background: var(--color-surface);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  color: var(--color-text);
 }
 
 .app-header__nav a[aria-current='page'] {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  text-decoration: none;
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  color: var(--color-link);
 }
 
 .app-header__nav a[aria-current='page']:hover {
-  background: var(--color-primary-hover);
+  background: color-mix(in srgb, var(--color-primary) 24%, transparent);
 }
 
 .app-header__tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-1) var(--space-2);
   margin-inline-start: auto;
+}
+
+/* On wide screens the tools are their own cluster, separated from the navigation. */
+@media (min-width: 45rem) {
+  .app-header__tools {
+    padding-inline-start: var(--space-3);
+    border-inline-start: var(--border-width) solid var(--color-border);
+  }
+}
+
+/* The one clear action among the quiet tools. */
+.app-header__login {
+  border-radius: var(--radius-pill);
+  margin-inline-start: var(--space-1);
 }
 
 .app-header__user {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
+  margin-inline-start: var(--space-1);
 }
 
-.app-header__user-name {
+/* The account link as a chip: initials avatar plus the display name. The full
+   "signed in as …" wording stays the accessible name of the link. */
+.app-header__user-chip {
+  position: relative;
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-2);
   min-height: var(--target-size);
+  padding-inline-end: var(--space-3);
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 150ms ease-out;
 }
 
-/* Desktop and tablet: the signed-in name is the link to the account page. */
-.app-header__nav .app-header__account-link {
-  display: none;
-  flex-wrap: wrap;
+.app-header__user-chip:hover {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.app-header__user-chip[aria-current='page'] {
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+}
+
+.app-header__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: calc(var(--target-size) - var(--space-2));
+  height: calc(var(--target-size) - var(--space-2));
+  border-radius: var(--radius-pill);
+  /* Opaque mix against the surface: a translucent tint over the chip's own tint (on the
+     account page, where the chip is current) dropped the initials below 4.5:1. */
+  background: color-mix(in srgb, var(--color-primary) 20%, var(--color-surface));
+  color: var(--color-link);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.app-header__user-name-text {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Logout is an exit, not a call to action: ghost button next to the account chip. */
+.app-header__logout.button {
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  box-shadow: none;
+}
+
+.app-header__logout.button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  color: var(--color-text);
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  .app-header__logout.button {
+    border-color: ButtonText;
+  }
 }
 
 .app-main {
@@ -124,29 +214,68 @@
   }
 }
 
-/* Compact header on phones: less vertical space before the content starts. */
+/* Compact header on phones: three planned rows instead of incidental wrapping (brand and
+   account, navigation, the two selects), and not sticky — a tall header must not stay over the
+   timekeeping view. The long display name gives way to the initials avatar alone (its
+   accessible name keeps the name). */
 @media (max-width: 45rem) {
+  .app-header {
+    position: static;
+  }
+
   .app-header__inner {
-    padding-block: var(--space-1);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'brand brand account'
+      'nav nav nav'
+      '. lang theme';
     gap: var(--space-1) var(--space-2);
   }
 
   .app-header__brand {
+    grid-area: brand;
     font-size: 1.125rem;
   }
 
-  .app-header__nav,
-  .app-header__tools {
+  .app-header__nav {
+    grid-area: nav;
     gap: 0 var(--space-1);
   }
 
-  /* The long "signed in as …" link gives way to a short Account item in the navigation. */
-  .app-header__user-name {
-    display: none;
+  .app-header__nav a {
+    padding-inline: var(--space-2);
   }
 
-  .app-header__nav .app-header__account-link {
-    display: inline-flex;
-    flex-wrap: wrap;
+  /* The tools cluster dissolves into the grid: selects bottom-right, login or user top-right. */
+  .app-header__tools {
+    display: contents;
+  }
+
+  .language-switcher {
+    grid-area: lang;
+  }
+
+  .theme-switcher {
+    grid-area: theme;
+  }
+
+  .app-header__login,
+  .app-header__user {
+    grid-area: account;
+    margin-inline-start: 0;
+  }
+
+  /* Visually gone, but still in the accessible name: the chip is initials alone for the eye. */
+  .app-header__user-name-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .app-header__user-chip {
+    padding-inline-end: var(--space-1);
   }
 }

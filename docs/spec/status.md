@@ -109,6 +109,19 @@ coding agents should read `AGENTS.md` at the repository root.
   toolchain is Vite 8 with vitest 5 and `@types/node` 22, with the vitest config using one project
   per environment instead of the removed `environmentMatchGlobs`.
 
+- Frontend test pass: the web suite now runs with coverage (`npm run test:coverage:web`, thresholds
+  in `vitest.config.ts`; measured about 92 % statements / 84 % branches). New tests cover the route
+  error boundary, the browser sync environment (timers, online source, wake events), service-worker
+  registration, the theme switcher's system listener, every upload-error kind of `SyncStatus`, the
+  series API endpoints, deleting an event template and the scoreboard stream hook; the Playwright
+  suite also checks the participant lookup in the browser (wrong birth year reveals nothing).
+
+- Quieter, sticky top bar: the current page is a soft tinted pill instead of a solid block,
+  navigation links are muted with a visible hover wash, the language and theme selects are ghost
+  pills with icons, signing in is a secondary pill button in the tools cluster, and the signed-in
+  account link is an initials-avatar chip (its accessible name is “Account: <name>”) with a ghost
+  logout button. On phones the header stacks into three planned rows and is not sticky.
+
 ## Open items
 
 1. **Release PRs need manual approval.** The release pull requests are authored by

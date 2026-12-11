@@ -88,6 +88,13 @@ function FooterMeta() {
   );
 }
 
+/** The initials for the avatar chip: the first letters of the first two words of the name. */
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0]?.[0] ?? ''}${words[1]?.[0] ?? ''}`.toUpperCase();
+  return name.trim().slice(0, 2).toUpperCase();
+}
+
 /**
  * The frame of every page: skip link, header with navigation, language switcher and login state,
  * the `main` landmark, footer. It also
@@ -138,7 +145,9 @@ export function AppLayout() {
       <header className="app-header">
         <div className="app-header__inner container">
           <Link to="/" className="app-header__brand">
-            <Logo />
+            <span className="app-header__logo-badge">
+              <Logo size={20} />
+            </span>
             {t('app.name')}
           </Link>
           <nav className="app-header__nav" aria-label={t('layout.mainNavigation')}>
@@ -146,25 +155,27 @@ export function AppLayout() {
               {t('layout.home')}
             </NavLink>
             {canManage ? <NavLink to="/admin">{t('layout.admin')}</NavLink> : null}
-            {auth.user === null ? null : (
-              <NavLink to="/account" className="app-header__account-link">
-                {t('layout.account')}
-              </NavLink>
-            )}
-            {auth.user === null && !auth.setupRequired ? (
-              <NavLink to="/login">{t('layout.login')}</NavLink>
-            ) : null}
           </nav>
           <div className="app-header__tools">
             <LanguageSwitcher />
             <ThemeSwitcher />
+            {auth.user === null && !auth.setupRequired ? (
+              <NavLink to="/login" className="button button--secondary app-header__login">
+                {t('layout.login')}
+              </NavLink>
+            ) : null}
             {auth.user === null ? null : (
               <div className="app-header__user">
-                <NavLink to="/account" className="app-header__user-name">
-                  {t('layout.signedInAs', { name: auth.user.displayName })}
+                <NavLink to="/account" className="app-header__user-chip">
+                  <span className="app-header__avatar" aria-hidden="true">
+                    {initials(auth.user.displayName)}
+                  </span>
+                  <VisuallyHidden>{t('layout.account')}: </VisuallyHidden>
+                  <span className="app-header__user-name-text">{auth.user.displayName}</span>
                 </NavLink>
                 <Button
                   variant="secondary"
+                  className="app-header__logout"
                   onClick={() => {
                     void auth.logout().then(() => navigate('/'));
                   }}

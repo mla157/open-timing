@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { ThemeIcon } from '../components/icons';
 import { VisuallyHidden } from '../components/VisuallyHidden';
 import { useI18n } from '../i18n';
 import { applyTheme, loadTheme, parseTheme, saveTheme, type ThemeChoice } from './theme';
@@ -30,6 +31,9 @@ export function ThemeSwitcher() {
 
   return (
     <div className="theme-switcher">
+      <span className="theme-switcher__icon">
+        <ThemeIcon />
+      </span>
       <VisuallyHidden as="label" htmlFor={id}>
         {t('theme.label')}
       </VisuallyHidden>
