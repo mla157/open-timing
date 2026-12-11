@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/mla157/open-timing/compare/v1.1.0...v1.2.0) (2026-12-10)
+
+
+### Features
+
+* landing page, visual identity, footer version and UX polish ([9a39b14](https://github.com/mla157/open-timing/commit/9a39b14c1e8684b94ac213f42bb73db29f223698))
+
 ## [1.1.0](https://github.com/mla157/open-timing/compare/v1.0.2...v1.1.0) (2026-12-10)
 
 
