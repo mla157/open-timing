@@ -266,6 +266,63 @@ describe('typed endpoint groups', () => {
     ]);
   });
 
+  it('calls the series endpoints, encodes their ids and unwraps the answers', async () => {
+    const seen: Array<{ method: string; url: string; body: unknown }> = [];
+    const detail = { series: { id: 's/1' }, events: [], ranking: { groups: [] } };
+    const answers = [
+      json({ series: [{ id: 's/1', eventCount: 2 }] }),
+      json({ series: { id: 's/1', name: 'Frühjahrscup' } }),
+      json(detail),
+      json(detail),
+      json({ series: { id: 's/1', name: 'Herbstcup' } }),
+      new Response(null, { status: 204 }),
+      new Response(null, { status: 204 }),
+      new Response(null, { status: 204 }),
+    ];
+    const { client } = clientWith((_input, init) => {
+      seen.push({
+        method: init?.method ?? '',
+        url: String(_input),
+        body: init?.body === undefined ? undefined : JSON.parse(String(init.body)),
+      });
+      return answers.shift() as Response;
+    });
+    const api = createApi(client);
+
+    expect(await api.series.list()).toEqual([{ id: 's/1', eventCount: 2 }]);
+    expect(
+      await api.series.create({ name: 'Frühjahrscup', scoring: 'best_of', bestOf: 3 }),
+    ).toEqual({ id: 's/1', name: 'Frühjahrscup' });
+    expect(await api.series.get('s/1', 'de')).toEqual(detail);
+    // Without a locale the query stays out entirely, not empty.
+    expect(await api.series.get('s/1')).toEqual(detail);
+    expect(
+      await api.series.update('s/1', { name: 'Herbstcup', scoring: 'sum', bestOf: null }),
+    ).toEqual({ id: 's/1', name: 'Herbstcup' });
+    expect(await api.series.remove('s/1')).toBeUndefined();
+    expect(await api.series.addEvent('s/1', 'e/1')).toBeUndefined();
+    expect(await api.series.removeEvent('s/1', 'e/1')).toBeUndefined();
+
+    expect(seen).toEqual([
+      { method: 'GET', url: '/api/series', body: undefined },
+      {
+        method: 'POST',
+        url: '/api/series',
+        body: { name: 'Frühjahrscup', scoring: 'best_of', bestOf: 3 },
+      },
+      { method: 'GET', url: '/api/series/s%2F1?locale=de', body: undefined },
+      { method: 'GET', url: '/api/series/s%2F1', body: undefined },
+      {
+        method: 'PATCH',
+        url: '/api/series/s%2F1',
+        body: { name: 'Herbstcup', scoring: 'sum', bestOf: null },
+      },
+      { method: 'DELETE', url: '/api/series/s%2F1', body: undefined },
+      { method: 'POST', url: '/api/series/s%2F1/events', body: { eventId: 'e/1' } },
+      { method: 'DELETE', url: '/api/series/s%2F1/events/e%2F1', body: undefined },
+    ]);
+  });
+
   it('offers URLs for downloads that the browser fetches with the session cookie', () => {
     const api = createApi(new ApiClient());
     expect(api.registrations.exportCsvUrl('e1')).toBe('/api/events/e1/registrations/export');

@@ -46,15 +46,17 @@ On Windows with PowerShell, set a variable with `$env:PORT = "8080"` before the 
 
 Run these from the repository root.
 
-| Command                | What it does                                                  |
-| ---------------------- | ------------------------------------------------------------- |
-| `npm run build`        | Builds `shared`, then `domain`, then the API and the web app. |
-| `npm run typecheck`    | Type-checks all packages without writing files.               |
-| `npm run lint`         | Runs ESLint (includes accessibility rules for the web app).   |
-| `npm run format`       | Formats all files with Prettier.                              |
-| `npm run format:check` | Checks the formatting without changing files. CI uses this.   |
-| `npm test`             | Runs all tests once (Vitest).                                 |
-| `npm run test:e2e`     | Runs the browser end-to-end tests (Playwright, Chromium).     |
+| Command                     | What it does                                                           |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `npm run build`             | Builds `shared`, then `domain`, then the API and the web app.          |
+| `npm run typecheck`         | Type-checks all packages without writing files.                        |
+| `npm run lint`              | Runs ESLint (includes accessibility rules for the web app).            |
+| `npm run format`            | Formats all files with Prettier.                                       |
+| `npm run format:check`      | Checks the formatting without changing files. CI uses this.            |
+| `npm test`                  | Runs all tests once (Vitest).                                          |
+| `npm run test:web`          | Runs only the frontend tests (Vitest project `web`, jsdom).            |
+| `npm run test:coverage:web` | Frontend tests with a coverage report and thresholds (`coverage/web`). |
+| `npm run test:e2e`          | Runs the browser end-to-end tests (Playwright, Chromium).              |
 
 A pull request must pass `build`, `lint`, `typecheck`, `format:check`, `test` and `test:e2e`. Run
 them before you push.
@@ -97,10 +99,20 @@ others in Node. Add or update tests with every change of behavior.
 
 ```sh
 npm test                                   # everything, once
+npm run test:web                           # only the frontend tests
+npm run test:coverage:web                  # frontend tests with coverage (see below)
 npx vitest --run packages/domain           # one folder
 npx vitest --run apps/api/src/results.test.ts
 npx vitest packages/domain                 # watch mode
 ```
+
+The frontend suite is Vitest with React Testing Library in jsdom (component and integration
+tests through the providers and a fake API) plus the Playwright browser tests in `e2e/` for what
+jsdom cannot check. There is deliberately no second runner (Jest/Cypress): one Vitest project per
+environment is the convention of this repository (see `AGENTS.md`). `npm run test:coverage:web`
+prints per-file coverage of `apps/web/src` (without test helpers, fixtures and translation data)
+and fails below the thresholds in `vitest.config.ts`, so new code needs new tests rather than
+dragging the numbers down.
 
 ### Property tests (fast-check)
 

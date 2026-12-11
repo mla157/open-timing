@@ -333,6 +333,68 @@ describe('event templates (roadmap 4.6)', () => {
     });
   });
 
+  it('deletes an applied template after confirmation and resets the form', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderAdmin('/admin/events/new', {
+      ...handlers(),
+      'GET /api/event-templates': { body: { templates: [template] } },
+      'DELETE /api/event-templates/t1': { status: 204 },
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Neue Veranstaltung' });
+    const select = await screen.findByLabelText('Vorlage');
+    await user.selectOptions(select, 't1');
+    await user.click(screen.getByRole('button', { name: 'Anwenden' }));
+    expect(screen.getByText(/Die Vorlage „Standard-Zeitfahren“ wurde übernommen/)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Vorlage löschen' }));
+    const dialog = within(
+      await screen.findByRole('dialog', {
+        name: 'Vorlage „Standard-Zeitfahren“ löschen?',
+      }),
+    );
+    expect(dialog.getByText(/Die Vorlage wird nur aus dieser Liste entfernt/)).toBeTruthy();
+    await user.click(dialog.getByRole('button', { name: 'Vorlage löschen' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Neue Veranstaltung' }),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByText(/Die Vorlage „Standard-Zeitfahren“ wurde übernommen/)).toBeNull();
+      expect((select as HTMLSelectElement).querySelectorAll('option')).toHaveLength(1);
+    });
+    expect((select as HTMLSelectElement).value).toBe('');
+    expect(screen.getByRole('button', { name: 'Vorlage löschen' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(
+      calls.some((call) => call.method === 'DELETE' && call.path === '/api/event-templates/t1'),
+    ).toBe(true);
+  });
+
+  it('keeps the template and shows the error when deleting it fails', async () => {
+    const user = userEvent.setup();
+    renderAdmin('/admin/events/new', {
+      ...handlers(),
+      'GET /api/event-templates': { body: { templates: [template] } },
+      'DELETE /api/event-templates/t1': failure(403, 'forbidden'),
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Neue Veranstaltung' });
+    const select = await screen.findByLabelText('Vorlage');
+    await user.selectOptions(select, 't1');
+    await user.click(screen.getByRole('button', { name: 'Vorlage löschen' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Vorlage löschen' }));
+
+    expect(await screen.findByText('Sie haben keine Berechtigung für diese Aktion.')).toBeTruthy();
+    // The dialog stays open on failure; leave it without deleting and the template is still there.
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Abbrechen' }),
+    );
+    expect((select as HTMLSelectElement).value).toBe('t1');
+    expect((select as HTMLSelectElement).querySelectorAll('option')).toHaveLength(2);
+  });
+
   it('saves the settings of an event as a template', async () => {
     const user = userEvent.setup();
     const { calls } = renderAdmin('/admin/events/e1/settings', {
