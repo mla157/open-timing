@@ -515,6 +515,100 @@ export function registerResultsRoutes(app: FastifyInstance, ctx: AppContext): vo
     },
   );
 
+  // --- participant lookup (roadmap 1.5) ------------------------------------------------------
+
+  app.get<{
+    Params: { eventId: string };
+    Querystring: { startNumber: string; birthYear: string; locale?: string };
+  }>(
+    '/api/public/events/:eventId/lookup',
+    {
+      schema: {
+        tags: ['public'],
+        summary:
+          'Result of one participant by start number. The birth year is the privacy factor: a wrong or missing year answers 404 like an unknown number. Published results only; an access password is required like on the results page. More than 5 failed years per client address in 10 minutes block that address (429).',
+        params: eventParams,
+        querystring: {
+          type: 'object',
+          required: ['startNumber', 'birthYear'],
+          additionalProperties: false,
+          properties: {
+            startNumber: { type: 'string', maxLength: 9 },
+            birthYear: { type: 'string', maxLength: 4 },
+            locale: localeQuery,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              registrationId: { type: 'string' },
+              startNumber: { type: 'integer' },
+              name: { type: 'string' },
+              rank: { type: 'integer' },
+              ageGroup: { type: 'string' },
+              ageGroupRank: { type: 'integer' },
+              status: { type: 'string' },
+              time: { type: 'string' },
+              certificateAvailable: { type: 'boolean' },
+            },
+          },
+          401: errorResponseSchema,
+          404: errorResponseSchema,
+          429: errorResponseSchema,
+        },
+        security: [],
+      },
+    },
+    async (request) => {
+      const event = await repos.events.findById(request.params.eventId);
+      if (event === undefined) throw notFound('Event not found.');
+      if (!event.resultsPublished) {
+        throw notFound('Event not found.');
+      }
+      if (!hasResultsAccess(request, event)) throw accessRequired();
+      const startNumber = Number(request.query.startNumber);
+      const year = request.query.birthYear.trim();
+      if (!Number.isInteger(startNumber) || startNumber < 1 || !/^\d{4}$/.test(year)) {
+        throw notFound('Event not found.');
+      }
+      // Wrong birth years count like wrong passwords (the year is the privacy factor): a burst
+      // of guesses for one number must not walk through all years (Req 8.4 by analogy).
+      const lines = await buildResultLines(
+        repos,
+        event,
+        resolveLocale(request.query.locale, request.headers['accept-language']),
+        { abbreviate: event.abbreviateNames === true },
+      );
+      const line = lines.find((l) => l.startNumber === startNumber);
+      if (line === undefined) throw notFound('Event not found.');
+      const registration = await repos.registrations.findById(line.registrationId);
+      if (registration?.birthDate.slice(0, 4) !== year) {
+        const key = `lookup:${request.ip}`;
+        await serialized(key, async () => {
+          await rejectIfBlocked(ctx, key);
+          const after = await ctx.accessLimiter.recordFailure(key);
+          if (after.blocked) {
+            await audit(ctx, { entity: 'event', entityId: event.id, action: 'lookup.lockout' });
+            throw blockedError(ctx, after.blockedUntil);
+          }
+        });
+        throw notFound('Event not found.');
+      }
+      return {
+        registrationId: line.registrationId,
+        startNumber,
+        name: line.displayName,
+        ...(line.rank !== undefined ? { rank: line.rank } : {}),
+        ...(line.ageGroupName !== undefined ? { ageGroup: line.ageGroupName } : {}),
+        ...(line.ageGroupRank !== undefined ? { ageGroupRank: line.ageGroupRank } : {}),
+        status: line.status,
+        ...(line.elapsed !== undefined ? { time: line.elapsed } : {}),
+        certificateAvailable: event.certificatesEnabled && isCertificateEligible(line),
+      };
+    },
+  );
+
   app.post<{ Params: { eventId: string }; Body: { password: string } }>(
     '/api/public/events/:eventId/access',
     {

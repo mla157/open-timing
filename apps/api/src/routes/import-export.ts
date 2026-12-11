@@ -106,7 +106,11 @@ export function registerImportExportRoutes(app: FastifyInstance, ctx: AppContext
 
   // --- registration CSV ------------------------------------------------------------------
 
-  app.post<{ Params: { eventId: string }; Querystring: { mapping?: string }; Body: Buffer }>(
+  app.post<{
+    Params: { eventId: string };
+    Querystring: { mapping?: string; dryRun?: boolean };
+    Body: Buffer;
+  }>(
     '/api/events/:eventId/registrations/import',
     {
       preHandler: manage,
@@ -114,13 +118,14 @@ export function registerImportExportRoutes(app: FastifyInstance, ctx: AppContext
       schema: {
         tags: ['import/export'],
         summary:
-          'Import registrations from a CSV or Excel (.xlsx) file (Content-Type: text/csv or the xlsx type). Valid rows are created; the report lists each rejected row with its reason. A malformed file (encoding, headers) is rejected as a whole. `mapping` is a JSON object from registration column to file column (see the import dialog); unmapped file columns are ignored.',
+          'Import registrations from a CSV or Excel (.xlsx) file (Content-Type: text/csv or the xlsx type). Valid rows are created; the report lists each rejected row with its reason. A malformed file (encoding, headers) is rejected as a whole. `mapping` is a JSON object from registration column to file column (see the import dialog); unmapped file columns are ignored. `dryRun=true` validates and reports without creating anything.',
         params: eventParams,
         querystring: {
           type: 'object',
           additionalProperties: false,
           properties: {
             mapping: { type: 'string', maxLength: 2000 },
+            dryRun: { type: 'boolean' },
           },
         },
         consumes: ['text/csv', XLSX_CONTENT_TYPE],
@@ -189,6 +194,8 @@ export function registerImportExportRoutes(app: FastifyInstance, ctx: AppContext
       const total = parsed.rows.length + failedRows.size;
 
       const now = ctx.now();
+      // Preview (roadmap 1.7): the same checks run, but nothing is written and nothing is audited.
+      const dryRun = request.query.dryRun === true;
       const imported = await ctx.store.db.transaction(async (tx) => {
         await lockEvent(tx, event.id);
         const r = createRepositories(tx);
@@ -205,11 +212,18 @@ export function registerImportExportRoutes(app: FastifyInstance, ctx: AppContext
             continue;
           }
           const row = buildRegistration(event, groups, csvRow, now + count);
-          await r.registrations.insert(row);
+          // In the preview the row counts as imported for the checks that follow (a duplicate
+          // row later in the file is still found) without being stored.
           known.push(row);
+          if (dryRun) {
+            count++;
+            continue;
+          }
+          await r.registrations.insert(row);
           count++;
         }
-        if (count > 0) await recalculateEventResults(r, event.id);
+        if (!dryRun && count > 0) await recalculateEventResults(r, event.id);
+        if (dryRun) return count;
         await audit(
           ctx,
           {

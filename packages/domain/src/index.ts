@@ -14,3 +14,4 @@ export * from './eventJson.js';
 export * from './transponder-presets.js';
 export * from './series.js';
 export * from './calendar.js';
+export * from './qr.js';

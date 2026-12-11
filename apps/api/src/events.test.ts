@@ -870,6 +870,42 @@ function suite(kind: DbKind, skip: boolean): void {
         expect((await call('POST', url, org.cookie, { a: 1 })).status).toBe(400);
       });
 
+      it('previews an import without writing anything (roadmap 1.7)', async () => {
+        const { createEvent, org, call } = await setup();
+        const id = (await createEvent())['id'] as string;
+        const url = `/api/events/${id}/registrations/import?dryRun=true`;
+        const body = csv([
+          'first_name,last_name,birth_date,gender,contact,start_number',
+          'Anna,One,1990-01-01,female,anna@example.org,1',
+          'Ben,Two,1990-13-01,male,ben@example.org,',
+          // A duplicate within the file is only found because the preview counts the rows.
+          'Anna,One,1990-01-01,female,again@example.org,2',
+        ]);
+        const res = await call('POST', url, org.cookie, body, csvHeaders);
+        expect(res.status).toBe(200);
+        expect(res.json()).toMatchObject({ total: 3, imported: 1 });
+        expect(
+          res.json().rejected.map((r: Json) => [r.row, r.column ?? r.message.slice(0, 9)]),
+        ).toEqual([
+          [2, 'birth_date'],
+          [3, 'A registr'],
+        ]);
+
+        // Nothing was created, and the real import behaves the same.
+        const stored = (await call('GET', `/api/events/${id}/registrations`, org.cookie)).json();
+        expect(stored.registrations).toHaveLength(0);
+        const real = await call(
+          'POST',
+          `/api/events/${id}/registrations/import`,
+          org.cookie,
+          body,
+          csvHeaders,
+        );
+        expect(real.json()).toMatchObject({ total: 3, imported: 1 });
+        const after = (await call('GET', `/api/events/${id}/registrations`, org.cookie)).json();
+        expect(after.registrations.map((r: Json) => r.firstName)).toEqual(['Anna']);
+      });
+
       it('imports a club export through a column mapping (roadmap 5.2)', async () => {
         const { createEvent, org, call } = await setup();
         const id = (await createEvent())['id'] as string;

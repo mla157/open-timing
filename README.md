@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Your race day, on any phone with a browser.</strong><br>
-  A self-hosted timekeeping app for sports events — built first for individual bike time trials,
+  A self-hosted timekeeping app for sports events - built first for individual bike time trials,
   free and open source, with no vendor lock-in and no subscriptions.
 </p>
 
@@ -22,12 +22,12 @@
 ## What it does
 
 Organize a race in a few evenings, not a procurement project. open-timing runs on your own
-server — a single Docker container with its own database is enough — and covers a whole day of
+server - a single Docker container with its own database is enough - and covers a whole day of
 timekeeping:
 
 1. **Before the race.** Publish a sign-up page where riders register themselves. You assign start
    numbers and start times with a click, print the start list, and hand out jobs.
-2. **On race day.** Your helpers open the timekeeping view on their phones — no app install, it
+2. **On race day.** Your helpers open the timekeeping view on their phones - no app install, it
    is a PWA. Every start and finish is one tap, and it works even when the network does not:
    times are recorded on the device and synced when it reconnects. Several people can timekeep
    the same event and see each other's times live.
@@ -36,6 +36,12 @@ timekeeping:
 
 Your data stays yours: results and registrations live in your database, exports are plain files,
 and deleting a registration removes the personal data.
+
+**Try it before you host it.** A public demo instance runs at
+[open-timing.de](https://open-timing.de). On its [demo page](https://open-timing.de/demo) you sign
+in with one click as an organizer or timekeeper (password `demo`) and get an event with a start
+list, time records and published results. Visitors can reset the sandbox data; it is also wiped on
+every server start - do not store anything you care about.
 
 ## Features
 

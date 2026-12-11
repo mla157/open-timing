@@ -57,19 +57,32 @@ export function registrationsApi(client: ApiClient) {
 
     /**
      * Imports a CSV file; valid rows are created, the report lists the rejected ones (Req 4.5).
-     * `mapping` names the file column of each registration column (roadmap 5.2).
+     * `mapping` names the file column of each registration column (roadmap 5.2). With
+     * `dryRun` the rows are validated and reported without creating anything (roadmap 1.7).
      */
-    importCsv: (eventId: string, file: Blob | string, mapping?: RegistrationCsvMapping) =>
+    importCsv: (
+      eventId: string,
+      file: Blob | string,
+      mapping?: RegistrationCsvMapping,
+      dryRun?: boolean,
+    ) =>
       client.json<CsvImportReport>('POST', `${base(eventId)}/import`, {
         rawBody: file,
         contentType: 'text/csv',
-        ...(mapping === undefined ? {} : { query: { mapping: JSON.stringify(mapping) } }),
+        query: {
+          ...(mapping === undefined ? {} : { mapping: JSON.stringify(mapping) }),
+          ...(dryRun === true ? { dryRun: 'true' } : {}),
+        },
       }),
-    /** Imports an Excel (.xlsx) file; the first sheet is read like the CSV file (roadmap 3.4). */
-    importExcel: (eventId: string, file: Blob) =>
+    /**
+     * Imports an Excel (.xlsx) file; the first sheet is read like the CSV file (roadmap 3.4).
+     * With `dryRun` the rows are validated and reported without creating anything (roadmap 1.7).
+     */
+    importExcel: (eventId: string, file: Blob, dryRun?: boolean) =>
       client.json<CsvImportReport>('POST', `${base(eventId)}/import`, {
         rawBody: file,
         contentType: XLSX_CONTENT_TYPE,
+        ...(dryRun === true ? { query: { dryRun: 'true' } } : {}),
       }),
     exportCsv: (eventId: string): Promise<DownloadedFile> =>
       client.file('GET', `${base(eventId)}/export`),

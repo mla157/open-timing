@@ -74,6 +74,7 @@ export function ImportDialog({ eventId, onClose, onImported }: ImportDialogProps
   const [columns, setColumns] = useState<string[] | undefined>();
   const [mapping, setMapping] = useState<RegistrationCsvMapping>({});
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [report, setReport] = useState<CsvImportReport | null>(null);
   const [problem, setProblem] = useState<{ message: string; detail?: string }>();
   const reportRef = useRef<HTMLDivElement>(null);
@@ -103,7 +104,7 @@ export function ImportDialog({ eventId, onClose, onImported }: ImportDialogProps
     }
   };
 
-  const submit = async (submitted: FormEvent) => {
+  const submit = async (submitted: FormEvent, dryRun = false) => {
     submitted.preventDefault();
     if (file === null) {
       setProblem({ message: t('admin.registrations.import.noFile') });
@@ -115,14 +116,16 @@ export function ImportDialog({ eventId, onClose, onImported }: ImportDialogProps
     setBusy(true);
     try {
       const result = isExcel(file)
-        ? await api.registrations.importExcel(eventId, file)
+        ? await api.registrations.importExcel(eventId, file, dryRun)
         : await api.registrations.importCsv(
             eventId,
             file,
             columns === undefined ? undefined : mapping,
+            dryRun,
           );
       setReport(result);
-      if (result.imported > 0) onImported();
+      setPreview(dryRun);
+      if (!dryRun && result.imported > 0) onImported();
     } catch (error) {
       setProblem({
         message: describeError(t, error),
@@ -172,6 +175,16 @@ export function ImportDialog({ eventId, onClose, onImported }: ImportDialogProps
           <Button variant="secondary" onClick={onClose}>
             {t('common.close')}
           </Button>
+          <Button
+            variant="secondary"
+            type="submit"
+            form={`${fileId}-form`}
+            disabled={busy}
+            name="dryRun"
+            value="true"
+          >
+            {t('admin.registrations.import.preview')}
+          </Button>
           <Button type="submit" form={`${fileId}-form`} disabled={busy}>
             {t('admin.registrations.import.submit')}
           </Button>
@@ -193,7 +206,10 @@ export function ImportDialog({ eventId, onClose, onImported }: ImportDialogProps
           className="stack"
           noValidate
           onSubmit={(submitted) => {
-            void submit(submitted);
+            // The "preview" submitter sends `dryRun=true`: validate without writing (roadmap 1.7).
+            const dryRun =
+              (submitted.nativeEvent as SubmitEvent).submitter?.getAttribute('name') === 'dryRun';
+            void submit(submitted, dryRun);
           }}
         >
           <TextField
@@ -245,12 +261,21 @@ export function ImportDialog({ eventId, onClose, onImported }: ImportDialogProps
           <div ref={reportRef} tabIndex={-1} className="stack admin-notice">
             <Alert
               variant={report.rejected.length === 0 ? 'success' : 'warning'}
-              title={t('admin.registrations.import.reportTitle')}
+              title={t(
+                preview
+                  ? 'admin.registrations.import.previewTitle'
+                  : 'admin.registrations.import.reportTitle',
+              )}
             >
-              {t('admin.registrations.import.summary', {
-                imported: format.number(report.imported),
-                total: format.number(report.total),
-              })}{' '}
+              {t(
+                preview
+                  ? 'admin.registrations.import.previewSummary'
+                  : 'admin.registrations.import.summary',
+                {
+                  imported: format.number(report.imported),
+                  total: format.number(report.total),
+                },
+              )}{' '}
               {report.rejected.length === 0
                 ? null
                 : t('admin.registrations.import.rejectedCount', { count: report.rejected.length })}

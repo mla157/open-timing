@@ -612,7 +612,7 @@ describe('CSV import and export (Req 4.5, 4.6)', () => {
 
     expect(await form.findByText(/2 von 4 Zeilen wurden importiert\./)).toBeTruthy();
     // The header was read in the browser and guessed as the mapping.
-    expect(send).toHaveBeenCalledWith('e1', file, { first_name: 'first_name' });
+    expect(send).toHaveBeenCalledWith('e1', file, { first_name: 'first_name' }, false);
     expect(calls.some((call) => call.path.endsWith('/import'))).toBe(true);
     expect(form.getByText(/2 Zeilen wurden abgelehnt\./)).toBeTruthy();
 
@@ -657,6 +657,24 @@ describe('CSV import and export (Req 4.5, 4.6)', () => {
     const { form } = await upload(user);
     expect(await form.findByText(/2 von 2 Zeilen wurden importiert\./)).toBeTruthy();
     expect(form.queryByRole('table')).toBeNull();
+  });
+
+  it('previews the import without asking the page to reload', async () => {
+    const user = userEvent.setup();
+    const { handlers } = setup();
+    handlers['POST /api/events/e1/registrations/import'] = { body: report };
+    const { calls } = renderAdmin(ROUTE, handlers);
+    await user.click(await screen.findByRole('button', { name: 'CSV oder Excel importieren' }));
+    const form = within(await dialog('Anmeldungen aus CSV oder Excel importieren'));
+    await user.upload(
+      form.getByLabelText('CSV- oder Excel-Datei'),
+      new File(['first_name\nAnna'], 'anmeldungen.csv', { type: 'text/csv' }),
+    );
+    await user.click(form.getByRole('button', { name: 'Prüfen' }));
+    expect(await form.findByText('Importvorschau')).toBeTruthy();
+    expect(await form.findByText(/Der Import würde 2 von 4 Zeilen anlegen/)).toBeTruthy();
+    // The table of the page was not reloaded: nothing was created.
+    expect(calls.filter((call) => call.path === '/api/events/e1/registrations')).toHaveLength(1);
   });
 
   it('explains a file the server rejects as a whole and shows its message', async () => {
