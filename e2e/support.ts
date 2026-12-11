@@ -38,6 +38,41 @@ export async function ensureAdmin(page: Page): Promise<void> {
 }
 
 /**
+ * The id of the event the smoke chain created. The chain hands its id over through a module
+ * variable, but a worker restart between test groups loses it (the URL then ends up as
+ * `/events//timekeeping`); in that case look the event up by name through the API instead.
+ */
+export async function resolveEventId(page: Page, preferredId: string): Promise<string> {
+  if (preferredId !== '') return preferredId;
+  let response = await page.request.get('/api/events');
+  if (response.status() === 401) {
+    await ensureAdmin(page);
+    response = await page.request.get('/api/events');
+  }
+  const body = (await response.json()) as { events: Array<{ id: string; name: string }> };
+  const matches = body.events.filter((event) => event.name === 'E2E Time Trial');
+  const event = matches[matches.length - 1] ?? body.events[0];
+  if (event === undefined) throw new Error('no event found for the accessibility tests');
+  return event.id;
+}
+
+/**
+ * Waits until no CSS transition is running. Flipping the theme or outdoor mode retargets the
+ * 150 ms colour transitions of buttons and nav links; scanning with axe in between measures
+ * mid-transition blends, which fail contrast even though both end states pass.
+ */
+export async function waitForThemeToSettle(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.getAnimations().filter((animation) => animation.playState === 'running').length,
+      ),
+    )
+    .toBe(0);
+}
+
+/**
  * Opens the timekeeping view of an event and waits until it is ready. A fresh browser context
  * has no station name yet, so the prompt is filled in first.
  */

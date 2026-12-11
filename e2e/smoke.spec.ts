@@ -1,6 +1,13 @@
 import { test, expect } from '@playwright/test';
-import { expectNoAxeViolations } from './axe';
-import { ADMIN, ensureAdmin, login, openTimekeeping } from './support';
+import { addStyleTagAllowingCsp, expectNoAxeViolations } from './axe';
+import {
+  ADMIN,
+  ensureAdmin,
+  login,
+  openTimekeeping,
+  resolveEventId,
+  waitForThemeToSettle,
+} from './support';
 
 /** Set by the smoke chain and reused by the accessibility checks below. */
 let eventId = '';
@@ -64,7 +71,10 @@ test.describe.serial('browser smoke', () => {
   test('lists the event on the home page with a timekeeping link', async ({ page }) => {
     await login(page);
     await page.goto('/');
-    const item = page.getByRole('listitem').filter({ hasText: 'E2E Time Trial' });
+    // Scope by this run's event: a reused local server may list an older event of the same name.
+    const item = page
+      .getByRole('listitem')
+      .filter({ has: page.locator(`a[href="/events/${eventId}/timekeeping"]`) });
     await expect(item.getByRole('link', { name: 'Timekeeping' })).toHaveAttribute(
       'href',
       `/events/${eventId}/timekeeping`,
@@ -124,6 +134,29 @@ test.describe.serial('browser smoke', () => {
     await expect(page.getByText('Live', { exact: true })).toBeVisible();
   });
 
+  test('looks up the published result by start number and birth year, without leaking it on a wrong year', async ({
+    page,
+  }) => {
+    // The QR code on a certificate opens this page with the start number already filled in.
+    await page.goto(`/events/${eventId}/lookup?startNumber=1`);
+    await expect(page.getByRole('heading', { name: 'Look up your result' })).toBeVisible();
+    await expect(page.getByLabel(/^Start number/)).toHaveValue('1');
+
+    // A wrong birth year gets the generic not-found text and does not reveal the result.
+    await page.getByLabel(/^Year of birth/).fill('1991');
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await expect(page.getByText(/No result was found for this start number/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ada Example' })).toHaveCount(0);
+
+    // The participant's own year (1990, from the registration above) reveals rank and time.
+    await page.getByLabel(/^Year of birth/).fill('1990');
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await expect(page.getByRole('heading', { name: 'Ada Example' })).toBeVisible();
+    const result = page.locator('.lookup__result');
+    await expect(result).toContainText('Overall rank');
+    await expect(result).toContainText('Time');
+  });
+
   test('does not scroll horizontally at 360 px', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/');
@@ -145,23 +178,25 @@ test.describe('accessibility in the browser', () => {
     await expectNoAxeViolations(page, 'landing page');
     await page.goto('/login');
     await expectNoAxeViolations(page, 'login page');
-    await page.goto(`/events/${eventId}/register`);
+    const id = await resolveEventId(page, eventId);
+    await page.goto(`/events/${id}/register`);
     await expect(page.getByRole('heading', { name: 'Event registration' })).toBeVisible();
     await expectNoAxeViolations(page, 'registration form');
-    await page.goto(`/events/${eventId}/results`);
+    await page.goto(`/events/${id}/results`);
     await expect(page.getByRole('heading', { name: /Results: E2E Time Trial/ })).toBeVisible();
     await expectNoAxeViolations(page, 'public results');
   });
 
   test('axe finds no violations on the signed-in pages', async ({ page }) => {
     await login(page);
+    const id = await resolveEventId(page, eventId);
     const pages = [
       '/admin',
       '/account',
       '/admin/audit',
-      `/admin/events/${eventId}/settings`,
-      `/admin/events/${eventId}/start-list`,
-      `/admin/events/${eventId}/results`,
+      `/admin/events/${id}/settings`,
+      `/admin/events/${id}/start-list`,
+      `/admin/events/${id}/results`,
     ];
     for (const path of pages) {
       await page.goto(path);
@@ -174,11 +209,13 @@ test.describe('accessibility in the browser', () => {
     await page.goto('/');
     await page.getByRole('combobox', { name: 'Theme' }).selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await waitForThemeToSettle(page);
     await expectNoAxeViolations(page, 'landing page (dark)');
     await login(page);
-    await page.goto(`/events/${eventId}/results`);
+    const id = await resolveEventId(page, eventId);
+    await page.goto(`/events/${id}/results`);
     await expectNoAxeViolations(page, 'public results (dark)');
-    await openTimekeeping(page, eventId);
+    await openTimekeeping(page, id);
     await expectNoAxeViolations(page, 'timekeeping (dark)');
   });
 
@@ -186,11 +223,12 @@ test.describe('accessibility in the browser', () => {
     page,
   }) => {
     await login(page);
-    await openTimekeeping(page, eventId);
+    await openTimekeeping(page, await resolveEventId(page, eventId));
     await expectNoAxeViolations(page, 'timekeeping');
     const outdoor = page.getByRole('checkbox', { name: /Outdoor mode/ });
     await outdoor.check();
     await expect(page.locator('html')).toHaveAttribute('data-outdoor', 'true');
+    await waitForThemeToSettle(page);
     await expectNoAxeViolations(page, 'timekeeping (outdoor mode)');
     await outdoor.uncheck();
     await expect(page.locator('html')).not.toHaveAttribute('data-outdoor', 'true');
@@ -199,7 +237,7 @@ test.describe('accessibility in the browser', () => {
   test('keeps touch targets at least 44 x 44 px at 360 px and 200 % text', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await login(page);
-    await openTimekeeping(page, eventId);
+    await openTimekeeping(page, await resolveEventId(page, eventId));
     const targets = [
       page.getByRole('button', { name: 'Record start' }),
       page.getByRole('button', { name: 'Record finish' }),
@@ -213,7 +251,7 @@ test.describe('accessibility in the browser', () => {
     expect(overflow).toBeLessThanOrEqual(1);
     for (const textSize of ['100 %', '200 %']) {
       if (textSize === '200 %') {
-        await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+        await addStyleTagAllowingCsp(page, 'html { font-size: 200% !important; }');
       }
       for (const target of targets) {
         const box = await target.boundingBox();
@@ -226,7 +264,7 @@ test.describe('accessibility in the browser', () => {
 
   test('shows a visible focus ring on every keyboard stop', async ({ page }) => {
     await login(page);
-    await openTimekeeping(page, eventId);
+    await openTimekeeping(page, await resolveEventId(page, eventId));
     const stops: Array<{ element: string; outline: string; width: number }> = [];
     for (let i = 0; i < 30; i += 1) {
       await page.keyboard.press('Tab');
