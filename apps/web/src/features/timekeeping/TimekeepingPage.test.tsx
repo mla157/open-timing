@@ -111,7 +111,8 @@ describe('station name (Req 18.3)', () => {
     const user = userEvent.setup();
     const page = await renderPage({ station: false });
     const field = await screen.findByLabelText(/Stationsname/);
-    expect(document.activeElement).toBe(field);
+    // The focus move happens in an effect on mount, which may flush after the field appears.
+    await waitFor(() => expect(document.activeElement).toBe(field));
     expect(screen.queryByRole('button', { name: 'Start erfassen' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
